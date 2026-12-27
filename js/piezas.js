@@ -1,8 +1,8 @@
 // "Mis piezas": borradores y publicadas de este diario.
-import { $, $$, h, icono, api, armarFinal, direccion } from './base.js?v=fbb8af94';
-import { RED, enlace, duda, listar } from './publicar.js?v=fbb8af94';
+import { $, $$, h, icono, api, armarFinal, direccion } from './base.js?v=7071c78d';
+import { RED, enlace, duda, listar } from './publicar.js?v=7071c78d';
 
-const FORMATO = { feed: 'Publicación vertical', cuadrada: 'Publicación cuadrada', historia: 'Historia', reel: 'Reel' };
+const FORMATO = { feed: 'Publicación vertical', cuadrada: 'Publicación cuadrada', historia: 'Historia', reel: 'Reel', carrusel: 'Carrusel' };
 const hora = new Intl.DateTimeFormat('es-AR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: 'America/Argentina/Jujuy' });
 const cuando = (v) => { const f = new Date(v); return v && !isNaN(f) ? hora.format(f).replace(',', ' a las') : ''; };
 
@@ -65,11 +65,15 @@ export function crearPiezas(o) {
       b.textContent = 'Preparando';
       f = (await armarFinal(p.id, () => {})).final;
     }
-    const u = direccion(f.url); b.textContent = 'Descargando';
+    b.textContent = 'Descargando';
+    const l = f.urls || [f.url];
+    for (const [i, x] of l.entries()) await bajar(direccion(x), nombre, l.length > 1 ? `-${i + 1}` : '');
+  }
+  async function bajar(u, nombre, fin) {
     const ext = /\.mp4(\?|$)/.test(u) ? 'mp4' : 'jpg';
     let r; try { r = await fetch(u); if (!r.ok) throw 0; } catch { throw new Error('No se pudo descargar el archivo. Probá de nuevo.'); }
     const url = URL.createObjectURL(await r.blob());
-    const a = h('a', { href: url, download: `${o.DIARIO}-${nombre.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 50).replace(/^-|-$/g, '') || 'pieza'}.${ext}` });
+    const a = h('a', { href: url, download: `${o.DIARIO}-${nombre.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 50).replace(/^-|-$/g, '') || 'pieza'}${fin}.${ext}` });
     document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000);
   }
   for (const i of $$('[name=filtro]')) i.onchange = () => { filtro = i.value; if (lista) pintar(); };

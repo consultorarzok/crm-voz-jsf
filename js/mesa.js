@@ -1,5 +1,5 @@
 // La mesa de trabajo: vista previa real del servidor, mover la foto o el texto, y el video.
-import { $, $$, api, armarFinal, direccion, memoria } from './base.js?v=fbb8af94';
+import { $, $$, api, armarFinal, direccion, memoria } from './base.js?v=7071c78d';
 
 const tope = (v, a, b) => Math.min(b, Math.max(a, v));
 
@@ -7,7 +7,7 @@ export function crearMesa(o) {
   const img = $('#previa'), video = $('#video'), agarre = $('#agarre'), mapa = $('#mapa'), marco = $('#mapa-marco'), mapaFoto = $('#mapa-foto'), tirador = $('#tirador');
   let que = 'foto', reloj = 0, enVuelo = false, sucia = false, turno = 0, ultimaUrl = null, mostrada = '', armado = null, sinCuadro = null, preparando = false;
   const E = () => o.estado();
-  const claveDe = (p) => [p.archivo, p.formato, p.tipo, p.marca].join('|');
+  const claveDe = (p) => [p.archivo, p.formato, p.tipo, p.marca, o.lamina()].join('|');
 
   // ---- Vista previa: espera 300 ms, una sola en camino, y al volver pide la última si hubo cambios ----
   function pedir(ya) {
@@ -21,11 +21,11 @@ export function crearMesa(o) {
     const p = o.pieza(), clave = claveDe(p), mio = turno;
     enVuelo = true; sucia = false;
     try {
-      const b = await api('/previa', { metodo: 'POST', cuerpo: { pieza: p }, imagen: true });
+      const b = await api('/previa', { metodo: 'POST', cuerpo: { pieza: p, lamina: o.cual() }, imagen: true });
       const url = URL.createObjectURL(b), prueba = new Image(); prueba.src = url; await prueba.decode();
       // Si mientras tanto cambió el archivo o el formato, esta imagen ya no corresponde.
       if (mio !== turno || clave !== claveDe(o.pieza()) || !o.hayQueVer()) URL.revokeObjectURL(url);
-      else { const vieja = ultimaUrl; img.src = url; ultimaUrl = url; if (vieja) setTimeout(() => URL.revokeObjectURL(vieja), 5000); mostrada = clave; $('#error-mesa').textContent = ''; pintar(); }
+      else { const vieja = ultimaUrl; img.src = url; ultimaUrl = url; if (vieja) setTimeout(() => URL.revokeObjectURL(vieja), 5000); mostrada = clave; $('#error-mesa').textContent = ''; pintar(); o.alVer(prueba); }
     } catch (e) {
       if (e.datos?.descartada || mio !== turno) { /* llegó otra más nueva */ }
       else if (p.tipo === 'video' && e.codigo >= 400 && E().arch?.local) { sinCuadro = p.archivo; pintar(); }
@@ -43,9 +43,9 @@ export function crearMesa(o) {
     img.hidden = !!src || !ver || mostrada !== claveDe(o.pieza());
     img.alt = e.p.titulo ? `Vista previa: ${e.p.titulo}` : 'Vista previa';
     $('#lienzo').classList.toggle('esperando', ver && !src && img.hidden && !subiendo);
-    $('#soltar').hidden = ver || subiendo;
+    const deTexto = o.deTexto(); $('#soltar').hidden = ver || subiendo || deTexto; $('#lamina-vacia').hidden = ver || subiendo || !deTexto; $('#fila-archivo').hidden = deTexto;
     $('#ajustes').hidden = !ver;
-    $('#cambiar-archivo').textContent = !e.p.archivo ? 'Sumar foto o video' : vid ? 'Cambiar video' : 'Cambiar foto';
+    $('#cambiar-archivo').textContent = !e.p.archivo ? (f === 'carrusel' ? 'Sumar foto' : 'Sumar foto o video') : vid ? 'Cambiar video' : 'Cambiar foto';
     $('#quitar-archivo').hidden = !e.p.archivo;
     const alto = f === 'reel' || f === 'historia', va = $('#ver-armado');
     va.hidden = !(vid || (f === 'reel' && ver)); va.disabled = preparando;
@@ -54,7 +54,7 @@ export function crearMesa(o) {
     if (que === 'foto' ? !hayFoto : !hayTexto) que = hayFoto ? 'foto' : 'texto';
     $('#op-foto').hidden = !hayFoto; $('#op-texto').hidden = !hayTexto;
     for (const i of $$('[name=mover]')) i.checked = i.value === que;
-    const puede = ver && !src && !subiendo;
+    const puede = ver && !src && !subiendo && (hayFoto || hayTexto);
     $('#mover').hidden = !puede; agarre.hidden = !puede || img.hidden;
     $('#ctl-foto').hidden = que !== 'foto'; $('#ctl-texto').hidden = que !== 'texto';
     $('#zoom').value = e.p.encuadre.zoom; $('#letra-valor').textContent = Math.round(e.p.texto.escala * 100) + ' %';

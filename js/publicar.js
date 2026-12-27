@@ -1,8 +1,8 @@
 // La hoja de publicar: confirmar, seguir el avance y mostrar cómo salió en cada red.
-import { $, h, icono, api, seguir, armarFinal, memoria, direccion, SinRed } from './base.js?v=fbb8af94';
+import { $, h, icono, api, seguir, armarFinal, memoria, direccion, SinRed } from './base.js?v=7071c78d';
 
 export const RED = { fb: 'Facebook', ig: 'Instagram' };
-const COMO = { feed: 'como publicación', cuadrada: 'como publicación', historia: 'como historia', reel: 'como Reel' };
+const COMO = { feed: 'como publicación', cuadrada: 'como publicación', historia: 'como historia', reel: 'como Reel', carrusel: 'como carrusel' };
 export const perfil = (d, r) => direccion(r === 'fb' ? d.fbLink || '' : 'https://www.instagram.com/' + encodeURIComponent(d.igUsuario || '') + '/');
 export const enlace = (url, texto) => { const u = direccion(url || ''); return u && h('a', { href: u, target: '_blank', rel: 'noopener noreferrer' }, texto, icono('afuera')); };
 const unir = (l) => l.map((r) => RED[r]).join(' e ');
@@ -41,7 +41,10 @@ export function crearHoja(o) {
   }
   function mostrarMedio(pieza, imagen) {
     const u = direccion(pieza?.final?.url || '');
-    if (u) {
+    if (pieza?.final?.urls) {
+      const l = pieza.final.urls.map(direccion);
+      medio.replaceChildren(h('div', { class: 'muestra-carrusel', tabindex: '0', role: 'group', 'aria-label': 'Las imágenes del carrusel' }, l.map((x, i) => h('img', { src: x, alt: `Imagen ${i + 1} de ${l.length}` }))), h('p', { class: 'muestra-nota' }, `${l.length} imágenes. Deslizá para verlas.`));
+    } else if (u) {
       const video = pieza.final.tipo === 'video' || /mp4/.test(pieza.final.tipo || '') || /\.mp4(\?|$)/.test(u);
       medio.replaceChildren(video ? h('video', { src: u, controls: true, playsinline: true, preload: 'metadata', 'aria-label': 'El video final' }) : h('img', { src: u, alt: 'La imagen final' }));
     } else if (imagen) medio.replaceChildren(h('img', { src: imagen, class: 'tenue', alt: '' }));
@@ -124,7 +127,7 @@ export function crearHoja(o) {
     const cerrar = boton(mal.length && !bien.length && !dudosas.length ? 'Volver a editar' : 'Cerrar', 'suave', () => d.close());
     acciones.replaceChildren(...[
       mal.length && boton(bien.length || dudosas.length ? `Reintentar solo en ${unir(mal)}` : 'Probar de nuevo', 'principal', (e) => { e.currentTarget.disabled = true; publicar(p, mal); }),
-      bien.length && !mal.length && !dudosas.length && (p.formato === 'feed' || p.formato === 'cuadrada') && boton('Hacer también la historia', 'principal', (e) => historia(p, e.currentTarget)),
+      bien.length && !mal.length && !dudosas.length && ['feed', 'cuadrada', 'carrusel'].includes(p.formato) && boton('Hacer también la historia', 'principal', (e) => historia(p, e.currentTarget)),
       bien.length && !mal.length && boton('Hacer otra pieza', 'suave', () => { d.close(); location.hash = '#crear'; scrollTo(0, 0); }), cerrar].filter(Boolean));
     titulo.focus(); o.alTerminar();
   }

@@ -1,12 +1,12 @@
 // Página de un diario: arma el editor, guarda solo y conecta con "publicar" y "mis piezas".
-import { $, $$, h, api, subir, memoria, alPedirClave, armarClave, hayFicha, SinRed, Falla } from './base.js?v=fbb8af94';
-import { crearMesa } from './mesa.js?v=fbb8af94';
-import { crearHoja } from './publicar.js?v=fbb8af94';
-import { crearPiezas } from './piezas.js?v=fbb8af94';
-import { repartir, unirCopy, revisarDatos, esRespuestaIA } from './textos.js?v=fbb8af94';
+import { $, $$, h, api, direccion, subir, memoria, alPedirClave, armarClave, hayFicha, SinRed, Falla } from './base.js?v=7071c78d';
+import { crearMesa } from './mesa.js?v=7071c78d';
+import { crearHoja } from './publicar.js?v=7071c78d';
+import { crearPiezas } from './piezas.js?v=7071c78d';
+import { repartir, unirCopy, revisarDatos, esRespuestaIA } from './textos.js?v=7071c78d';
 
 const DIARIO = document.documentElement.dataset.diario, NOMBRE = document.documentElement.dataset.nombre;
-const LIENZO = { feed: [1080, 1350], cuadrada: [1080, 1080], historia: [1080, 1920], reel: [1080, 1920] };
+const LIENZO = { feed: [1080, 1350], carrusel: [1080, 1350], cuadrada: [1080, 1080], historia: [1080, 1920], reel: [1080, 1920] };
 const FOTOS = /\.(jpe?g|png|webp|heic|heif)$/i, VIDEOS = /\.(mp4|mov|m4v)$/i, MB = 1e6;
 const TOPE_COPY = 2200, largo = (t) => [...t].length;
 
@@ -16,15 +16,19 @@ let turnoSubida = null;          // para cancelar la subida en curso
 
 function nuevo() {
   return {
-    p: { diario: DIARIO, tipo: 'placa', formato: 'feed', archivo: null, categoria: '', titulo: '', bajada: '', diseno: '', encuadre: { x: 0.5, y: 0.5, zoom: 1 }, texto: { dx: 0, dy: 0, escala: 1 }, marca: true, tituloSiempre: false, musica: false, copy: '' },
-    modo: 'diseno', forma: 'feed', cuerpo: '', avisoIA: '', tags: datos.tags || '', redes: ['fb', 'ig'], arch: null, foco: null, version: 0,
+    p: { diario: DIARIO, tipo: 'placa', formato: 'feed', archivo: null, categoria: '', titulo: '', bajada: '', diseno: '', encuadre: { x: 0.5, y: 0.5, zoom: 1 }, texto: { dx: 0, dy: 0, escala: 1 }, marca: true, tituloSiempre: false, musica: false, copy: '', laminas: [], disenoLamina: '0' },
+    modo: 'diseno', forma: 'feed', cuerpo: '', avisoIA: '', tags: datos.tags || '', redes: ['fb', 'ig'], arch: null, archs: {}, lam: 0, foco: null, version: 0,
   };
 }
-const vacia = () => !E.p.archivo && !E.p.titulo.trim() && !E.p.bajada.trim() && !E.cuerpo.trim();
+const vacia = () => !E.p.archivo && !E.p.titulo.trim() && !E.p.bajada.trim() && !E.cuerpo.trim() && !E.p.laminas.length;
 const esVideo = (e = E) => e.arch?.clase === 'video';
 const conPlaca = (e = E) => e.modo === 'diseno';
 // Hay algo para mostrar: un archivo o, si es placa, al menos el título.
-const hayQueVer = () => !!E.p.archivo || (conPlaca() && !!E.p.titulo.trim());
+const esCarrusel = (e = E) => e.p.formato === 'carrusel';
+// La lámina que se está editando. null = la portada (o cualquier otro formato).
+const lamina = () => (esCarrusel() && E.lam > 0 && E.p.laminas[E.lam - 1]) || null;
+const hayPortada = () => !!E.p.archivo || (conPlaca() && !!E.p.titulo.trim());
+const hayQueVer = () => { const l = lamina(); return l ? (l.clase === 'foto' ? !!l.archivo : !!(l.titulo.trim() || l.texto.trim())) : hayPortada(); };
 
 // ---------- Clave ----------
 alPedirClave(() => new Promise((listo) => {
@@ -56,6 +60,7 @@ function pieza(e = E) {
   const p = structuredClone(e.p);
   p.tipo = esVideo(e) ? 'video' : conPlaca(e) ? 'placa' : 'lista';
   p.marca = conPlaca(e); p.copy = copyFinal(e);
+  if (!esCarrusel(e)) { delete p.laminas; delete p.disenoLamina; }
   p.musica = p.formato === 'reel' && !esVideo(e) && e.p.musica;
   return p;
 }
@@ -95,7 +100,7 @@ addEventListener('online', () => { conexion(); if (pendiente && !vacia()) guarda
 addEventListener('offline', conexion);
 
 // ---------- Pantalla ----------
-const BOTON = { feed: `Publicar en el feed de ${NOMBRE}`, cuadrada: `Publicar en el feed de ${NOMBRE}`, historia: `Publicar la historia de ${NOMBRE}`, reel: `Publicar el Reel de ${NOMBRE}` };
+const BOTON = { feed: `Publicar en el feed de ${NOMBRE}`, cuadrada: `Publicar en el feed de ${NOMBRE}`, historia: `Publicar la historia de ${NOMBRE}`, reel: `Publicar el Reel de ${NOMBRE}`, carrusel: `Publicar el carrusel de ${NOMBRE}` };
 const marcar = (nombre, valor) => { for (const i of $$(`[name="${nombre}"]`)) i.checked = i.type === 'checkbox' ? valor.includes(i.value) : i.value === valor; };
 
 function fichas(caja, nombre, lista, actual, alElegir) {
@@ -111,16 +116,23 @@ function cuentas() {
   c.textContent = m ? `${n} de ${m}` : n ? `${n} letras` : ''; c.classList.toggle('pasada', !!m && n > m);
   const mb = datos.opciones.maxBajada || 0, nb = largo(E.p.bajada), cb = $('#bajada-cuenta');
   cb.textContent = mb ? `${nb} de ${mb}` : ''; cb.classList.toggle('pasada', !!mb && nb > mb);
+  const l = lamina();
+  if (l?.clase === 'texto') for (const [k, tope] of [['titulo', datos.opciones.maxTituloLamina || 60], ['texto', datos.opciones.maxTextoLamina || 240]]) {
+    const x = $(`#lam-${k}-cuenta`), v = largo(l[k].trim()); x.textContent = `${v} de ${tope}`; x.classList.toggle('pasada', v > tope);
+  }
   const k = largo(copyFinal()), cc = $('#copy-cuenta');
   cc.textContent = `${k} de ${TOPE_COPY}`; cc.classList.toggle('pasada', k > TOPE_COPY);
 }
 function pintar() {
-  const { p } = E, o = datos.opciones, historia = p.formato === 'historia', reel = p.formato === 'reel', video = esVideo();
+  const { p } = E, o = datos.opciones, historia = p.formato === 'historia', reel = p.formato === 'reel', video = esVideo(), carrusel = esCarrusel();
+  if (!carrusel) E.lam = 0; E.lam = Math.min(E.lam, p.laminas.length); const l = lamina();
   marcar('destino', p.formato === 'cuadrada' ? 'feed' : p.formato); marcar('forma', E.forma); marcar('modo', E.modo); marcar('red', E.redes);
-  $('#grupo-forma').hidden = historia || reel;
+  $('#grupo-forma').hidden = historia || reel || carrusel;
   $('#lienzo').dataset.formato = p.formato;
-  $('#datos-placa').hidden = !conPlaca();
-  $('#titulo-rotulo').textContent = video ? 'Título sobre el video' : 'Título de la placa';
+  $('#datos-placa').hidden = !!l || !conPlaca(); $('#datos-lamina').hidden = l?.clase !== 'texto';
+  $('#elegir-texto').textContent = carrusel ? 'Elegir foto' : 'Elegir foto o video';
+  $('#archivo').multiple = carrusel; $('#archivo').accept = carrusel ? SOLO_FOTOS : FOTO_O_VIDEO;
+  $('#titulo-rotulo').textContent = video ? 'Título sobre el video' : carrusel ? 'Título de la portada' : 'Título de la placa';
   $('#campo-bajada').hidden = !o.usaBajada || video;
   $('#campo-categoria').hidden = !o.categorias.length;
   $('#op-siempre').hidden = !video; $('#siempre').checked = !!p.tituloSiempre;
@@ -131,22 +143,96 @@ function pintar() {
   fichas($('#categorias'), 'categoria', o.categorias.map((c) => ({ id: c.n, texto: c.n })), p.categoria, (v) => { E.p.categoria = v; cambio({ ya: true }); });
   fichas($('#disenos'), 'diseno', disenos.map((d) => ({ id: d.id, texto: d.nombre })), p.diseno, (v) => { E.p.diseno = v; cambio({ ya: true }); });
   for (const [id, v] of [['titulo', p.titulo], ['bajada', p.bajada], ['copy', E.cuerpo], ['hashtags', E.tags]]) if ($('#' + id).value !== v) $('#' + id).value = v;
+  if (l?.clase === 'texto') {
+    $('#lam-rotulo').textContent = `Título de la lámina ${E.lam + 1}`;
+    for (const k of ['titulo', 'texto']) if ($('#lam-' + k).value !== l[k]) $('#lam-' + k).value = l[k];
+    const dl = o.disenosLamina || []; $('#campo-diseno-lamina').hidden = dl.length < 2;
+    fichas($('#disenos-lamina'), 'disenoLamina', dl.map((d) => ({ id: d.id, texto: d.nombre.replace('Láminas', 'Diseño') })), p.disenoLamina || '0', (v) => { E.p.disenoLamina = v; minis = new WeakMap(); pintarLaminas(); cambio({ ya: true }); });
+  }
+  if ($('#prompt').value !== conNoticia()) $('#prompt').value = conNoticia();
+  pintarLaminas();
   $('#campo-resaltar').hidden = !o.resalta || video;
   $('#campo-copy').hidden = historia; $('#nota-historia').hidden = !historia;
   $('#op-musica').hidden = $('#nota-reel').hidden = !reel || video;
   $('#musica').checked = p.musica;
-  $('#publicar').textContent = BOTON[p.formato]; $('#editor').classList.toggle('con-algo', hayQueVer());
+  $('#publicar').textContent = BOTON[p.formato]; $('#editor').classList.toggle('con-algo', hayPortada() || hayQueVer());
   cuentas(); mesa.pintar();
 }
-const mesa = crearMesa({ estado: () => E, pieza, esVideo, conPlaca, hayQueVer, cambio, guardar, lienzo: () => LIENZO[E.p.formato] });
+// ---------- Carrusel ----------
+const FOTO_O_VIDEO = $('#archivo').accept, SOLO_FOTOS = FOTO_O_VIDEO.split(',').filter((x) => !/video|mov|mp4/.test(x)).join(',');
+const CENTRO = () => ({ x: 0.5, y: 0.5, zoom: 1 });
+let minis = new WeakMap();      // miniatura de lo último que se vio de cada lámina
+const lugares = () => (datos.opciones.maxLaminas || 9) - E.p.laminas.length;
+function pintarLaminas() {
+  const caja = $('#laminas'), tira = $('#laminas-tira'); caja.hidden = !esCarrusel(); if (caja.hidden) return;
+  const cuadro = (obj, foto, texto) => { const m = minis.get(obj) || direccion(foto || ''); return h('span', { class: 'mini-cuadro' }, m ? h('img', { src: m, alt: '' }) : h('span', {}, texto)); };
+  const boton = (i, obj, foto, texto, nombre) => h('button', { type: 'button', class: 'mini', 'aria-current': i === E.lam ? 'true' : null, onclick: () => irA(i) }, cuadro(obj, foto, texto), nombre);
+  tira.replaceChildren(boton(0, E.p, E.arch?.miniatura, E.p.titulo.slice(0, 40), 'Portada'),
+    ...E.p.laminas.map((l, n) => boton(n + 1, l, E.archs[l.archivo]?.miniatura, l.clase === 'foto' ? 'Falta la foto' : (l.titulo || l.texto || 'Vacía').slice(0, 40), `Lámina ${n + 2}`)));
+  // Solo se corre la tira, nunca la página.
+  const a = $('[aria-current]', tira); if (a) tira.scrollLeft = a.offsetLeft - tira.offsetLeft - (tira.clientWidth - a.offsetWidth) / 2;
+  $('#lamina-texto').disabled = $('#lamina-foto').disabled = lugares() < 1;
+  $('#lamina-orden').hidden = !E.lam; $('#lamina-antes').disabled = E.lam < 2; $('#lamina-despues').disabled = E.lam >= E.p.laminas.length;
+}
+function irA(i) { E.lam = i; errorMesa(''); pintar(); guardarAca(); mesa.pedir(true); }
+function sumar(l) { E.p.laminas.splice(E.lam, 0, l); E.lam++; }       // entra después de la que se está viendo
+$('#lamina-texto').onclick = () => { if (lugares() < 1) return; sumar({ clase: 'texto', titulo: '', texto: '' }); pintar(); cambio({ ya: true }); $('#lam-titulo').focus(); };
+$('#lamina-foto').onclick = () => { fotosNuevas = true; $('#archivo').click(); };
+const mover = (paso) => { const l = E.p.laminas, i = E.lam - 1, j = i + paso; if (i < 0 || j < 0 || j >= l.length) return; [l[i], l[j]] = [l[j], l[i]]; E.lam += paso; pintar(); cambio({ ya: true }); };
+$('#lamina-antes').onclick = () => mover(-1); $('#lamina-despues').onclick = () => mover(1);
+$('#lamina-borrar').onclick = async () => {
+  const l = lamina(), quien = E; if (!l) return;
+  if (hayQueVer() && !(await preguntar(`¿Borrar la lámina ${E.lam + 1}?`, 'Sí, borrarla'))) return;
+  if (quien !== E || !E.p.laminas.includes(l)) return;
+  E.p.laminas.splice(E.p.laminas.indexOf(l), 1); E.lam = Math.min(E.lam, E.p.laminas.length); pintar(); cambio({ ya: true });
+};
+// Qué le falta al carrusel para poder salir: [lámina, mensaje, campo]
+function faltaCarrusel() {
+  if (!E.p.laminas.length) return [0, 'Al carrusel le falta por lo menos una lámina además de la portada.', '#lamina-texto'];
+  const mT = datos.opciones.maxTituloLamina || 60, mX = datos.opciones.maxTextoLamina || 240;
+  for (const [n, l] of E.p.laminas.entries()) {
+    const de = `la lámina ${n + 2}`;
+    if (l.clase === 'foto') { if (!l.archivo) return [n + 1, `Falta la foto de ${de}.`, '#elegir']; continue; }
+    if (!l.titulo.trim()) return [n + 1, `Falta el título de ${de}.`, '#lam-titulo'];
+    if (!l.texto.trim()) return [n + 1, `Falta el texto de ${de}.`, '#lam-texto'];
+    if (largo(l.titulo.trim()) > mT) return [n + 1, `El título de ${de} es muy largo: el máximo es ${mT} letras.`, '#lam-titulo'];
+    if (largo(l.texto.trim()) > mX) return [n + 1, `El texto de ${de} es muy largo: el máximo es ${mX} letras.`, '#lam-texto'];
+  }
+  return null;
+}
+// La mesa trabaja igual sobre la portada o sobre la foto de una lámina.
+function enMesa() {
+  const l = lamina(); if (!l) return E;
+  return { version: E.version, arch: E.archs[l.archivo] || null, p: { formato: E.p.formato, archivo: l.archivo || null, titulo: '', texto: { dx: 0, dy: 0, escala: 1 }, get encuadre() { return l.encuadre || CENTRO(); }, set encuadre(v) { l.encuadre = v; } } };
+}
+function alVer(im) {
+  if (!esCarrusel()) return;
+  const c = document.createElement('canvas'); c.width = 136; c.height = 170; c.getContext('2d').drawImage(im, 0, 0, 136, 170);
+  minis.set(lamina() || E.p, c.toDataURL('image/jpeg', 0.8)); pintarLaminas();
+}
+const mesa = crearMesa({ estado: enMesa, pieza, esVideo, conPlaca: () => !lamina() && conPlaca(), hayQueVer, cambio, guardar, lienzo: () => LIENZO[E.p.formato],
+  cual: () => (lamina() ? E.lam : 0), lamina: () => `${lamina() ? E.lam : 0}:${lamina()?.archivo || ''}`, deTexto: () => lamina()?.clase === 'texto', alVer });
 
 // ---------- Archivos ----------
 const errorMesa = (t) => { $('#error-mesa').textContent = t || ''; };
-async function tomar(f) {
+let fotosNuevas = false;       // las próximas fotos van en láminas nuevas
+// Varias juntas solo en el carrusel: la primera va donde falta foto y las demás suman láminas.
+async function tomarVarias(lista) {
+  const fs = [...lista], nuevas = fotosNuevas; fotosNuevas = false;
+  if (!esCarrusel()) return tomar(fs[0]);
+  for (const [n, f] of fs.entries()) {
+    const l = lamina(), nueva = nuevas || n > 0 || l?.clase === 'texto';
+    if (nueva && lugares() < 1) return errorMesa(`El carrusel ya tiene el máximo de ${E.p.laminas.length + 1} imágenes. Quedaron ${fs.length - n} sin subir.`);
+    if (!(await tomar(f, nueva))) return;
+  }
+}
+async function tomar(f, nueva = false) {
   if (!f) return;
   errorMesa(''); $('#falta').textContent = '';
   const video = f.type.startsWith('video/') || VIDEOS.test(f.name), foto = f.type.startsWith('image/') || FOTOS.test(f.name);
   if (!video && !foto) return errorMesa('Ese archivo no es una foto ni un video. Sirven fotos JPG, PNG, WEBP o HEIC y videos MP4 o MOV.');
+  if (video && esCarrusel()) return errorMesa('El carrusel va con fotos. Para publicar un video elegí Reel.');
+  const suya = nueva ? null : lamina();        // en qué lámina cae, aunque mientras sube se mire otra
   const tope = video ? 300 : 30;
   if (f.size > tope * MB) return errorMesa(`${video ? 'El video' : 'La foto'} pesa ${Math.ceil(f.size / MB)} MB y el máximo es ${tope} MB.`);
   if (!f.size) return errorMesa('Ese archivo está vacío. Elegí otro.');
@@ -161,13 +247,19 @@ async function tomar(f) {
       texto.textContent = corte ? 'Se cortó la conexión. Sigue sola cuando vuelva.' : v >= 1 ? `Revisando ${que}` : `Subiendo ${que}: ${Math.floor(v * 100)} %`;
     } });
     if (turno !== turnoSubida || quien !== E) return;
+    if (nueva || suya) {
+      if (nueva && lugares() < 1) throw new Falla('El carrusel ya está completo.');
+      E.archs[a.id] = { id: a.id, clase: 'foto', ancho: a.ancho, alto: a.alto, miniatura: a.miniatura };
+      if (nueva) sumar({ clase: 'foto', archivo: a.id, encuadre: CENTRO() }); else { suya.archivo = a.id; suya.encuadre = CENTRO(); }
+      turnoSubida = null; caja.hidden = true; mesa.foto(); pintar(); cambio({ ya: true }); return true;
+    }
     mesa.soltarLocal();
     E.arch = { id: a.id, clase: a.clase, ancho: a.ancho, alto: a.alto, duracion: a.duracion, miniatura: a.miniatura, local: a.clase === 'video' ? URL.createObjectURL(f) : null };
     E.p.archivo = a.id; mesa.foto();
     E.foco = Number.isFinite(a.foco?.x) && Number.isFinite(a.foco?.y) ? { x: a.foco.x, y: a.foco.y } : null;
     E.p.encuadre = { x: E.foco?.x ?? 0.5, y: E.foco?.y ?? 0.5, zoom: 1 };
     turnoSubida = null; caja.hidden = true;
-    pintar(); cambio({ ya: true });
+    pintar(); cambio({ ya: true }); return true;
   } catch (e) {
     if (turno !== turnoSubida) return;
     turnoSubida = null; caja.hidden = true; mesa.pintar();
@@ -175,29 +267,33 @@ async function tomar(f) {
   }
 }
 $('#quitar-archivo').onclick = () => {
+  const l = lamina(); if (l) { l.archivo = null; l.encuadre = CENTRO(); minis.delete(l); pintar(); return cambio({ ya: true }); }
   mesa.soltarLocal(); E.arch = null; E.p.archivo = null; E.foco = null; E.p.encuadre = { x: 0.5, y: 0.5, zoom: 1 };
   pintar(); cambio({ ya: true });
 };
-for (const id of ['elegir', 'cambiar-archivo']) $('#' + id).onclick = () => $('#archivo').click();
+for (const id of ['elegir', 'cambiar-archivo']) $('#' + id).onclick = () => { fotosNuevas = false; $('#archivo').click(); };
 $('#sacar').onclick = () => $('#camara').click();
 $('#cancelar-subida').onclick = () => { const t = turnoSubida; turnoSubida = null; t?.abort(); $('#subiendo').hidden = true; mesa.pintar(); };
-for (const i of [$('#archivo'), $('#camara')]) i.onchange = () => { const f = i.files[0]; tomar(f).finally(() => {}); i.value = ''; };
+for (const i of [$('#archivo'), $('#camara')]) i.onchange = () => { const l = [...i.files]; i.value = ''; if (l.length) tomarVarias(l); };
 let encima = 0;
 const traeArchivo = (e) => [...(e.dataTransfer?.types || [])].includes('Files');
 const sueltaAca = (si) => $('#lienzo').classList.toggle('arrastrando-archivo', si);
 addEventListener('dragenter', (e) => { if (traeArchivo(e)) { encima++; sueltaAca(true); } });
 addEventListener('dragleave', (e) => { if (traeArchivo(e) && --encima <= 0) { encima = 0; sueltaAca(false); } });
 addEventListener('dragover', (e) => { if (traeArchivo(e)) e.preventDefault(); });
-addEventListener('drop', (e) => { if (!traeArchivo(e)) return; e.preventDefault(); encima = 0; sueltaAca(false); if (!$('dialog[open]') && !$('#v-crear').hidden) tomar(e.dataTransfer.files[0]); });
+addEventListener('drop', (e) => { if (!traeArchivo(e)) return; e.preventDefault(); encima = 0; sueltaAca(false); if (!$('dialog[open]') && !$('#v-crear').hidden && e.dataTransfer.files.length) { fotosNuevas = false; tomarVarias(e.dataTransfer.files); } });
 
 // ---------- Campos ----------
-for (const i of $$('[name=destino]')) i.onchange = () => { E.p.formato = i.value === 'feed' ? E.forma : i.value; pintar(); cambio({ ya: true }); };
+for (const i of $$('[name=destino]')) i.onchange = () => {
+  if (i.value === 'carrusel' && esVideo()) { marcar('destino', E.p.formato === 'cuadrada' ? 'feed' : E.p.formato); return errorMesa('El carrusel va con fotos. Quitá el video y volvé a elegir Carrusel.'); }
+  errorMesa(''); E.p.formato = i.value === 'feed' ? E.forma : i.value; pintar(); cambio({ ya: true }); };
 for (const i of $$('[name=forma]')) i.onchange = () => { E.forma = E.p.formato = i.value; pintar(); cambio({ ya: true }); };
 for (const i of $$('[name=modo]')) i.onchange = () => { E.modo = i.value; pintar(); cambio({ ya: true }); };
 for (const i of $$('[name=red]')) i.onchange = () => { E.redes = $$('[name=red]:checked').map((x) => x.value); $('#falta').textContent = ''; guardarAca(); };
 const enUnaLinea = (t) => t.replace(/\s*\n\s*/g, ' ');
 $('#titulo').oninput = (e) => { E.p.titulo = enUnaLinea(e.target.value); cuentas(); $('#editor').classList.toggle('con-algo', hayQueVer()); mesa.pintar(); cambio(); };
 $('#bajada').oninput = (e) => { E.p.bajada = enUnaLinea(e.target.value); cuentas(); cambio(); };
+for (const k of ['titulo', 'texto']) $('#lam-' + k).oninput = (e) => { const l = lamina(); if (l?.clase !== 'texto') return; l[k] = enUnaLinea(e.target.value); minis.delete(l); cuentas(); mesa.pintar(); cambio(); };
 $('#copy').oninput = (e) => { E.cuerpo = e.target.value; cuentas(); cambio({ previa: false }); };
 // Si pegan acá la respuesta entera de la IA, la repartimos en los casilleros.
 $('#copy').onpaste = (e) => {
@@ -231,18 +327,19 @@ $('#mayusculas').onclick = () => {
 
 // ---------- Textos con otra IA ----------
 // El prompt se trae antes del toque: el iPhone solo deja copiar en el momento exacto en que se toca.
-let prompt = '', previoReparto = null;
+let prompts = null, previoReparto = null;
+const promptDe = () => (prompts ? (esCarrusel() ? prompts.carrusel : prompts.comun) : '');
 const hoyEs = () => 'HOY ES ' + new Intl.DateTimeFormat('es-AR', { dateStyle: 'full', timeZone: 'America/Argentina/Jujuy' }).format(new Date()) + '. Usá esta fecha solo para saber si algo ya pasó.\n\n';
-const conNoticia = () => (prompt ? hoyEs() + prompt : '') + ($('#noticia').value.trim() ? '\n' + $('#noticia').value.trim() + '\n' : '');
+const conNoticia = () => (promptDe() ? hoyEs() + promptDe() : '') + ($('#noticia').value.trim() ? '\n' + $('#noticia').value.trim() + '\n' : '');
 async function traerPrompt() {
   const b = $('#copiar-prompt');
-  try { prompt = String((await api('/prompt?diario=' + DIARIO)).prompt || '').trimEnd(); $('#prompt').value = conNoticia(); $('#prompt-aviso').textContent = ''; }
+  try { const [comun, carrusel] = await Promise.all(['', '&para=carrusel'].map(async (x) => String((await api('/prompt?diario=' + DIARIO + x)).prompt || '').trimEnd())); prompts = { comun, carrusel }; $('#prompt').value = conNoticia(); $('#prompt-aviso').textContent = ''; }
   catch (e) { $('#prompt-aviso').textContent = e.message; }
-  b.disabled = false; b.textContent = prompt ? `Copiar prompt de ${NOMBRE}` : 'Probar de nuevo';
+  b.disabled = false; b.textContent = prompts ? `Copiar prompt de ${NOMBRE}` : 'Probar de nuevo';
 }
 $('#noticia').oninput = () => { $('#prompt').value = conNoticia(); $('#prompt-aviso').textContent = ''; };
 $('#copiar-prompt').onclick = () => {
-  if (!prompt) return traerPrompt();
+  if (!promptDe()) return traerPrompt();
   const t = conNoticia(), bien = () => { $('#prompt-aviso').textContent = $('#noticia').value.trim() ? 'Copiado con tu noticia. Pegalo en la otra IA.' : 'Copiado. Pegalo en la otra IA y agregá tu noticia al final.'; };
   const planB = () => {
     const c = $('#prompt'); $('#ver-prompt').open = true; c.value = t; c.focus(); c.setSelectionRange(0, t.length);
@@ -262,14 +359,21 @@ $('#repartir').onclick = async () => {
   const r = repartir(c.value, { categorias: o.categorias.map((x) => x.n), resalta: !!o.resalta }), quien = E;
   const trae = ['titulo', 'bajada', 'categoria', 'copy'].some((k) => r[k]);
   if (!trae) { mostrarReparto('', r.aviso); err.textContent = 'No encontramos los textos. La respuesta tiene que traer TITULO PLACA, CATEGORIA y COPY, como pide el prompt.'; return; }
-  const pisa = (r.titulo && E.p.titulo.trim() && r.titulo !== E.p.titulo) || (r.bajada && E.p.bajada.trim() && r.bajada !== E.p.bajada) || (r.copy && E.cuerpo.trim() && r.copy !== E.cuerpo);
+  const laminas = r.laminas?.slice(0, datos.opciones.maxLaminas || 9), viejas = E.p.laminas.filter((l) => l.clase === 'texto' && (l.titulo.trim() || l.texto.trim()));
+  const pisa = (laminas && viejas.length) || (r.titulo && E.p.titulo.trim() && r.titulo !== E.p.titulo) || (r.bajada && E.p.bajada.trim() && r.bajada !== E.p.bajada) || (r.copy && E.cuerpo.trim() && r.copy !== E.cuerpo);
   if (pisa && !(await preguntar('Ya hay textos escritos. ¿Los cambiamos por los de la IA?', 'Sí, cambiarlos'))) return;
   if (quien !== E) return;
-  previoReparto = { titulo: E.p.titulo, bajada: E.p.bajada, categoria: E.p.categoria, cuerpo: E.cuerpo, tags: E.tags, avisoIA: E.avisoIA, respuesta: c.value };
+  previoReparto = { titulo: E.p.titulo, bajada: E.p.bajada, categoria: E.p.categoria, cuerpo: E.cuerpo, tags: E.tags, avisoIA: E.avisoIA, respuesta: c.value, laminas: structuredClone(E.p.laminas), formato: E.p.formato };
   const puso = [], falto = [], conBajada = o.usaBajada && !esVideo();
   if (r.titulo) { E.p.titulo = r.titulo; puso.push('el título'); } else falto.push('el título');
   if (conBajada) { if (r.bajada !== undefined) { E.p.bajada = r.bajada; if (r.bajada) puso.push('la bajada'); } else falto.push('la bajada'); }
   if (r.categoria) { E.p.categoria = r.categoria; puso.push('la categoría'); } else if (o.categorias.length && !r.categoriaRara) falto.push('la categoría');
+  // Las láminas de texto se cambian por las que trajo la IA; las fotos que ya estaban quedan al final.
+  if (laminas && !esVideo()) {
+    const fotos = E.p.laminas.filter((l) => l.clase === 'foto' && l.archivo);
+    E.p.formato = 'carrusel'; E.lam = 0; E.p.laminas = [...laminas.map((l) => ({ clase: 'texto', ...l })), ...fotos].slice(0, datos.opciones.maxLaminas || 9);
+    puso.push(laminas.length === 1 ? 'una lámina' : `${laminas.length} láminas`);
+  } else if (esCarrusel()) falto.push('ninguna lámina');
   if (r.copy) { E.cuerpo = r.copy; puso.push('el texto que acompaña'); } else falto.push('el texto que acompaña');
   E.avisoIA = r.aviso || '';
   if (r.tags) E.tags = r.tags;      // los que trajo la IA ya incluyen los del diario; si no trajo, quedan los de siempre
@@ -279,7 +383,7 @@ $('#repartir').onclick = async () => {
 };
 $('#deshacer').onclick = () => {
   const v = previoReparto; if (!v) return; previoReparto = null;
-  E.p.titulo = v.titulo; E.p.bajada = v.bajada; E.p.categoria = v.categoria; E.cuerpo = v.cuerpo; E.tags = v.tags; E.avisoIA = v.avisoIA || '';
+  E.p.titulo = v.titulo; E.p.bajada = v.bajada; E.p.categoria = v.categoria; E.cuerpo = v.cuerpo; E.tags = v.tags; E.avisoIA = v.avisoIA || ''; E.p.laminas = v.laminas; E.p.formato = v.formato; E.lam = 0;
   $('#respuesta').value = v.respuesta; mostrarReparto('Volvieron los textos de antes.'); pintar(); cambio({ ya: true });
 };
 
@@ -308,6 +412,8 @@ async function abrir(g, { formato, redes } = {}) {
   const m = /(?:^|\n)\s*((?:#[\p{L}\p{N}_]+\s*)+)$/u.exec(p.copy);
   E.cuerpo = m ? p.copy.slice(0, m.index).trim() : p.copy;
   E.tags = m ? m[1].trim() : p.copy.trim() ? '' : datos.tags || '';
+  E.archs = Object.fromEntries((g.laminas || []).filter((l) => l.archivo).map((l) => [l.archivo, { id: l.archivo, clase: 'foto', miniatura: l.miniatura }]));
+  E.p.laminas = E.p.laminas.map(({ miniatura, ...l }) => l);
   E.arch = g.archivo ? { id: g.archivo, clase: g.tipo === 'video' ? 'video' : 'foto', miniatura: g.miniatura } : null;
   if (location.hash !== '#crear') location.hash = '#crear';
   vista(); pintar();
@@ -324,8 +430,10 @@ $('#editor').onsubmit = async (ev) => {
   falta('');
   const n = largo(copyFinal());
   if (turnoSubida) return falta('Esperá a que termine de subir el archivo.');
-  if (!hayQueVer()) return falta(conPlaca() ? 'Falta la foto o el video.' : 'Falta la foto o el video que ya tenés listo.', $('#elegir'));
-  if (conPlaca() && !esVideo() && !E.p.titulo.trim()) return falta('Falta el título de la placa.', $('#titulo'));
+  if (!hayPortada() && E.lam) irA(0);
+  if (!hayPortada()) return falta(esCarrusel() ? 'Falta la foto de la portada.' : conPlaca() ? 'Falta la foto o el video.' : 'Falta la foto o el video que ya tenés listo.', $('#elegir'));
+  if (conPlaca() && !esVideo() && !E.p.titulo.trim()) { if (E.lam) irA(0); return falta(`Falta el título de la ${esCarrusel() ? 'portada' : 'placa'}.`, $('#titulo')); }
+  const fc = esCarrusel() && faltaCarrusel(); if (fc) { if (E.lam !== fc[0]) irA(fc[0]); return falta(fc[1], $(fc[2])); }
   if (!E.redes.length) return falta('Elegí al menos una red: Facebook o Instagram.', $('[name=red]'));
   if (n > TOPE_COPY) return falta(`El texto que acompaña se pasa por ${n - TOPE_COPY} letras. El máximo es ${TOPE_COPY}.`, $('#copy'));
   const lista = pieza();

@@ -8,12 +8,30 @@ const sinComillas = (t) => t.trim().replace(/^[\[“”"«'‘]+(?=.*[\]“”"�
 
 const SOLO_TAGS = /^\s*(?:hashtags?\s*:\s*)?(?:#[\p{L}\p{N}_]+[\s,.]*)+$/iu;
 
+// "LAMINA 2 TITULO: ..." y "LAMINA 2 TEXTO: ...", o "LAMINA 2" con TITULO y TEXTO en las líneas de abajo.
+const LAMINA = /^[\s>#*_•\-]*L[ÁA]MINA\s*(\d+)\s*[*_]*\s*[-–—:.)]?\s*[*_]*\s*(?:(T[IÍ]TULO|TEXTO)\s*[*_]*\s*[:：]\s*[*_]*\s*(.*))?$/i;
+const PARTE = /^[\s>#*_•\-]*(T[IÍ]TULO|TEXTO)\s*[*_]*\s*[:：]\s*[*_]*\s*(.*)$/i;
+function sacarLaminas(t) {
+  const mapa = new Map(), resto = []; let cual = null, parte = null;
+  for (const linea of t.split('\n')) {
+    const m = LAMINA.exec(linea), s = !m && cual && PARTE.exec(linea);
+    if (m) { cual = +m[1]; if (!mapa.has(cual)) mapa.set(cual, { titulo: [], texto: [] }); parte = null; if (!m[2]) continue; }
+    if (m || s) { parte = /^te/i.test((m ? m[2] : s[1])) ? 'texto' : 'titulo'; mapa.get(cual)[parte] = [m ? m[3] : s[2]]; continue; }
+    if (cual && ETIQUETA.test(linea)) cual = parte = null;
+    if (cual && parte) mapa.get(cual)[parte].push(linea); else resto.push(linea);
+  }
+  const claro = (l) => sinComillas(l.join(' ').replace(/\*+/g, '').replace(/\s+/g, ' ')).trim();
+  const laminas = [...mapa.values()].map((l) => ({ titulo: claro(l.titulo).replace(/\.$/, ''), texto: claro(l.texto) })).filter((l) => l.titulo || l.texto);
+  return { laminas, resto: resto.join('\n') };
+}
+
 export function repartir(crudo, { categorias = [], resalta = false } = {}) {
   let t = String(crudo || '').normalize('NFC').replace(/\r\n?/g, '\n').replace(/[\u200b\u200e\u200f\ufeff]/g, '').replace(/\u00a0/g, ' ');
   // Si la respuesta viene en un bloque de código, lo de afuera es charla. El aviso puede haber quedado afuera.
   const bloque = [...t.matchAll(/```[^\n]*\n([\s\S]*?)```/g)].map((m) => m[1]).find((b) => b.split('\n').some((l) => ETIQUETA.test(l)));
   if (bloque) { const antes = t.slice(0, t.indexOf('```')).split('\n').find((l) => /^[\s>*_#]*AVISO\s*[*_]*\s*:/i.test(l)); t = (antes ? antes + '\n' : '') + bloque; }
   t = t.replace(/^\s*```.*$/gm, '');
+  const { laminas, resto } = sacarLaminas(t); t = resto;
   const partes = {}; let actual = null;
   for (const linea of t.split('\n')) {
     const m = ETIQUETA.exec(linea), k = m && clave(m[1]);
@@ -22,7 +40,7 @@ export function repartir(crudo, { categorias = [], resalta = false } = {}) {
     if (vale) { if (k in partes && partes[k].join('').trim()) break; partes[k] = [m[2]]; actual = k; }
     else if (actual) partes[actual].push(linea);
   }
-  const r = {}, una = (k) => (partes[k] || []).map((l) => l.trim()).filter(Boolean);
+  const r = laminas.length ? { laminas } : {}, una = (k) => (partes[k] || []).map((l) => l.trim()).filter(Boolean);
   if (partes.aviso) r.aviso = una('aviso').join(' ').replaceAll('*', '');
   if (partes.titulo) {
     let x = sinComillas((una('titulo')[0] || '').replace(/^#+\s+/, '').replace(/^\*\*(.+)\*\*$|^\*\*(.+)$/, '$1$2').replace(/\*\*(.+?)\*\*/g, '*$1*').replace(/\*\*/g, ''));
@@ -62,7 +80,7 @@ export function unirCopy(cuerpo, tags) {
   return [l.join('\n').trim(), todos.join(' ')].filter(Boolean).join('\n\n');
 }
 // ¿Pegaron la respuesta entera de la IA en el casillero del texto?
-export const esRespuestaIA = (t) => /^[\s>#*_-]*(?:T[IÍ]TULO\s+(?:DE\s+(?:LA\s+)?)?PLACA|COPY)\s*[*_]*\s*:/m.test(String(t || ''));
+export const esRespuestaIA = (t) => /^[\s>#*_-]*(?:T[IÍ]TULO\s+(?:DE\s+(?:LA\s+)?)?PLACA|COPY|L[ÁA]MINA\s*\d+(?:\s+(?:T[IÍ]TULO|TEXTO))?)\s*[*_]*\s*:/m.test(String(t || ''));
 
 // Repaso antes de publicar. Son avisos: ayudan a no olvidar un dato, nunca frenan.
 const DIA = /(?<!\p{L})(?:lunes|martes|mi[eé]rcoles|jueves|viernes|s[aá]bados?|domingos?|\d{1,2}\/\d{1,2}|\d{1,2}(?:°|º)? de (?:enero|febrero|marzo|abril|mayo|junio|julio|agosto|sep?tiembre|octubre|noviembre|diciembre))(?!\p{L})/iu;
@@ -72,7 +90,7 @@ const CONTACTO = /\d[\d\s-]{5,}\d|(?<!\d)(?:911|147|107|100)(?!\d)|@\w/;
 export function revisarDatos(p) {
   const historia = p.formato === 'historia', a = [];
   const copy = historia ? '' : p.copy || '', cuerpo = copy.replace(/#[\p{L}\p{N}_]+/gu, '').trim();
-  const t = [p.titulo, p.bajada, copy].filter(Boolean).join('\n').replace(/\*/g, '');
+  const t = [p.titulo, p.bajada, copy, ...(p.laminas || []).flatMap((l) => [l.titulo, l.texto])].filter(Boolean).join('\n').replace(/\*/g, '');
   if (!historia && !cuerpo) a.push('No tiene texto que acompañe: salen solo los hashtags.');
   if (/^\s*(?:AVISO|T[IÍ]TULO PLACA|BAJADA|CATEGOR[IÍ]A|COPY)\s*:/m.test(copy)) a.push('Quedaron etiquetas de la otra IA en el texto (AVISO, COPY, TITULO PLACA). Sacalas.');
   if (/(?<!\p{L})(?:undefined|null|NaN)(?!\p{L})|\[[^\]\n]{3,}\]|\bX{3,}\b/u.test(t)) a.push('Quedó un espacio sin completar en el texto.');

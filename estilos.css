@@ -70,6 +70,7 @@ textarea:focus,input:focus{outline:2px solid var(--accion);outline-offset:-1px;b
 .tira label{flex:1 1 0;min-width:0;position:relative;cursor:pointer}
 .tira input,.fichas input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
 .tira span{display:flex;align-items:center;justify-content:center;gap:8px;height:100%;min-height:44px;padding:6px 8px;border-radius:5px;text-align:center;line-height:1.15;font-weight:600;color:var(--tinta-2)}
+.tira:has([name=destino]) label{flex:1 1 auto}
 .tira label:hover span{color:var(--tinta)}
 .tira input:checked+span{background:#fff;color:var(--accion);box-shadow:0 1px 3px rgb(23 26 33/.22)}
 .tira input:focus-visible+span,.fichas input:focus-visible+span{outline:3px solid var(--tinta);outline-offset:2px}
@@ -151,6 +152,23 @@ progress::-moz-progress-bar{background:var(--accion)}
 .zona-publicar{position:sticky;bottom:0;z-index:10;background:#fff;margin:0 -16px;padding:10px 16px calc(10px + env(safe-area-inset-bottom));border-top:1px solid var(--linea);display:grid;gap:8px}
 #ayuda-mover,#ayuda-resaltar{font-size:15px}
 #ayuda-resaltar{flex:1 1 180px}
+
+/* Carrusel */
+.laminas{width:100%;display:grid;gap:12px;justify-items:center}
+.laminas-tira{display:flex;gap:8px;max-width:100%;overflow-x:auto;padding:4px;scroll-snap-type:x proximity}
+.mini{flex:none;width:68px;display:grid;gap:4px;padding:0;border:0;background:none;cursor:pointer;font-size:14px;line-height:1.1;text-align:center;color:var(--tinta-2);scroll-snap-align:center}
+.mini-cuadro{display:block;width:68px;height:85px;overflow:hidden;background:#fff;border-radius:4px;box-shadow:0 0 0 1px var(--linea-campo)}
+.mini-cuadro img{width:100%;height:100%;object-fit:cover}
+.mini-cuadro span{display:block;padding:6px;font-size:12px;line-height:1.15;text-align:left;color:var(--tinta)}
+.mini[aria-current]{color:var(--tinta);font-weight:600}
+.mini[aria-current] .mini-cuadro{box-shadow:0 0 0 3px var(--accion)}
+.laminas .ajuste-fila{justify-content:center}
+.laminas .boton{min-height:44px;font-size:16px;background:#fff}
+.laminas .boton:hover:not(:disabled){background:var(--suave)}
+.lamina-vacia{position:absolute;inset:0;display:grid;place-items:center;padding:16px;text-align:center;color:var(--tinta-2);font-size:16px}
+.muestra-carrusel{display:flex;width:100%;overflow-x:auto;scroll-snap-type:x mandatory}
+.muestra-carrusel img{flex:0 0 100%;width:100%;scroll-snap-align:center}
+.muestra-nota{padding:6px 12px;font-size:15px;color:var(--tinta-2)}
 
 /* Mis piezas */
 .piezas-cabeza{display:grid;gap:16px;padding:24px 0 8px}
@@ -245,6 +263,7 @@ details[open]>summary::after{transform:translateY(2px) rotate(225deg)}
   .editor:not(.con-algo) .zona-publicar{position:static}
 }
 @media (max-width:420px){
+  .tira:has([name=destino]) span{font-size:16px;padding-inline:4px}
   #cambiar-diario .ico{display:none}
   .marca img{max-width:150px}
   [data-diario=sst] .marca img{max-width:92px}

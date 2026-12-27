@@ -12,7 +12,7 @@
 <link rel="icon" href="logos/jsf-icono.png">
 <link rel="apple-touch-icon" href="logos/jsf-icono.png">
 <link rel="preload" href="letras/barlow-regular.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="estilos.css?v=fbb8af94">
+<link rel="stylesheet" href="estilos.css?v=7071c78d">
 </head>
 <body>
 <a class="saltar" href="#contenido">Ir al contenido</a>
@@ -41,6 +41,7 @@
         <legend>¿Qué vas a publicar?</legend>
         <div class="tira">
           <label><input type="radio" name="destino" value="feed" checked><span>Publicación</span></label>
+          <label><input type="radio" name="destino" value="carrusel"><span>Carrusel</span></label>
           <label><input type="radio" name="destino" value="historia"><span>Historia</span></label>
           <label><input type="radio" name="destino" value="reel"><span>Reel</span></label>
         </div>
@@ -67,10 +68,11 @@
           <img id="previa" alt="Vista previa" hidden draggable="false">
           <video id="video" controls playsinline preload="metadata" hidden></video>
           <div class="soltar" id="soltar">
-            <button type="button" class="boton principal" id="elegir"><svg class="ico" aria-hidden="true"><use href="iconos.svg#foto"/></svg>Elegir foto o video</button>
+            <button type="button" class="boton principal" id="elegir"><svg class="ico" aria-hidden="true"><use href="iconos.svg#foto"/></svg><span id="elegir-texto">Elegir foto o video</span></button>
             <button type="button" class="boton suave solo-tactil" id="sacar"><svg class="ico" aria-hidden="true"><use href="iconos.svg#camara"/></svg>Sacar una foto</button>
             <p class="solo-mouse">También podés arrastrarla hasta acá</p>
           </div>
+          <p class="lamina-vacia" id="lamina-vacia" hidden>Escribí el título y el texto de esta lámina y la ves acá.</p>
           <div class="subiendo" id="subiendo" hidden>
             <p id="subiendo-texto">Subiendo</p>
             <progress id="subiendo-barra" max="100" value="0" aria-label="Avance de la subida"></progress>
@@ -82,6 +84,18 @@
           <div class="mapa" id="mapa" hidden aria-hidden="true"><img id="mapa-foto" alt=""><span id="mapa-marco"></span></div>
         </div>
         <p class="error" id="error-mesa" role="alert"></p>
+        <div class="laminas" id="laminas" hidden>
+          <div class="laminas-tira" id="laminas-tira" role="group" aria-label="Imágenes del carrusel"></div>
+          <div class="ajuste-fila">
+            <button type="button" class="boton suave" id="lamina-texto">Agregar texto</button>
+            <button type="button" class="boton suave" id="lamina-foto">Agregar fotos</button>
+          </div>
+          <div class="ajuste-fila" id="lamina-orden">
+            <button type="button" class="boton suave" id="lamina-antes">Mover antes</button>
+            <button type="button" class="boton suave" id="lamina-despues">Mover después</button>
+            <button type="button" class="boton suave" id="lamina-borrar">Borrar lámina</button>
+          </div>
+        </div>
       </div>
 
       <div class="ajustes" id="ajustes" hidden>
@@ -153,6 +167,17 @@
         </div>
         <fieldset id="campo-categoria"><legend>Categoría</legend><div class="fichas" id="categorias"></div></fieldset>
         <fieldset id="campo-diseno"><legend>Diseño</legend><div class="fichas" id="disenos"></div></fieldset>
+      </div>
+      <div class="pila" id="datos-lamina" hidden>
+        <div class="campo">
+          <div class="campo-cabeza"><label for="lam-titulo" id="lam-rotulo">Título de la lámina</label><span class="cuenta" id="lam-titulo-cuenta"></span></div>
+          <textarea id="lam-titulo" rows="2" aria-describedby="lam-titulo-cuenta"></textarea>
+        </div>
+        <div class="campo">
+          <div class="campo-cabeza"><label for="lam-texto">Texto de la lámina</label><span class="cuenta" id="lam-texto-cuenta"></span></div>
+          <textarea id="lam-texto" rows="4" aria-describedby="lam-texto-cuenta"></textarea>
+        </div>
+        <fieldset id="campo-diseno-lamina"><legend>Diseño de las láminas</legend><div class="fichas" id="disenos-lamina"></div></fieldset>
       </div>
       <p class="ayuda" id="nota-reel" hidden>Con una foto armamos un video de 8 segundos con un movimiento suave.</p>
       <label class="tilde" id="op-musica" hidden><input type="checkbox" id="musica"><span>Agregar música de fondo</span></label>
@@ -242,7 +267,7 @@
   <div class="acciones"><button type="button" class="boton peligro" id="ds-si"></button><button type="button" class="boton suave" id="ds-no">No, dejarlo como está</button></div>
 </dialog>
 <noscript>Para usar esta página hay que activar JavaScript en el navegador.</noscript>
-<script src="config.js?v=fbb8af94"></script>
-<script type="module" src="js/diario.js?v=fbb8af94"></script>
+<script src="config.js?v=7071c78d"></script>
+<script type="module" src="js/diario.js?v=7071c78d"></script>
 </body>
 </html>
