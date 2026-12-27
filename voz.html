@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="es-AR" data-diario="voz" data-nombre="Voz Vecinal">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' blob: data: https://n8n.consultorarz.com; media-src blob: https://n8n.consultorarz.com; connect-src https://n8n.consultorarz.com blob:; base-uri 'none'; form-action 'none'">
+<meta name="robots" content="noindex, nofollow, noarchive">
+<meta name="referrer" content="no-referrer">
+<meta name="color-scheme" content="only light">
+<meta name="theme-color" content="#0B2E6B">
+<title>Voz Vecinal: publicar</title>
+<link rel="icon" href="logos/voz-icono.png">
+<link rel="apple-touch-icon" href="logos/voz-icono.png">
+<link rel="preload" href="letras/barlow-regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="estilos.css?v=fe37eff7">
+</head>
+<body>
+<a class="saltar" href="#contenido">Ir al contenido</a>
+<header class="cabecera">
+  <div class="cabecera-fila">
+    <h1 class="marca"><img src="logos/voz.webp" alt="Voz Vecinal"></h1>
+    <button type="button" class="boton suave" id="cambiar-diario"><svg class="ico" aria-hidden="true"><use href="iconos.svg#cambiar"/></svg>Cambiar de diario</button>
+  </div>
+  <nav class="solapas" aria-label="Secciones de Voz Vecinal">
+    <a href="#crear" id="ir-crear" aria-current="page">Crear</a>
+    <a href="#piezas" id="ir-piezas">Mis piezas</a>
+  </nav>
+</header>
+<p class="franja" id="ensayo" hidden>Modo prueba: no se publica de verdad.</p>
+<p class="franja" id="sin-conexion" role="status" hidden>No hay conexión a internet. Lo que escribas queda guardado en este equipo.</p>
+
+<main id="contenido">
+<section id="v-crear" aria-label="Crear una publicación">
+  <div class="estado-borrador">
+    <span id="guardado" role="status"></span>
+    <button type="button" class="enlace" id="empezar">Empezar de nuevo</button>
+  </div>
+  <form id="editor" class="editor" novalidate>
+    <div class="zona-tipo pila">
+      <fieldset>
+        <legend>¿Qué vas a publicar?</legend>
+        <div class="tira">
+          <label><input type="radio" name="destino" value="feed" checked><span>Publicación</span></label>
+          <label><input type="radio" name="destino" value="historia"><span>Historia</span></label>
+          <label><input type="radio" name="destino" value="reel"><span>Reel</span></label>
+        </div>
+      </fieldset>
+      <fieldset id="grupo-forma">
+        <legend class="oculto">Forma</legend>
+        <div class="tira">
+          <label><input type="radio" name="forma" value="feed" checked><span><i class="forma vertical" aria-hidden="true"></i>Vertical</span></label>
+          <label><input type="radio" name="forma" value="cuadrada"><span><i class="forma" aria-hidden="true"></i>Cuadrada</span></label>
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend>¿Cómo va?</legend>
+        <div class="tira">
+          <label><input type="radio" name="modo" value="diseno" checked><span>Con el diseño del diario</span></label>
+          <label><input type="radio" name="modo" value="lista"><span>Ya está lista, va tal cual</span></label>
+        </div>
+      </fieldset>
+    </div>
+
+    <div class="zona-mesa">
+      <div class="mesa" id="mesa">
+        <div class="lienzo" id="lienzo" data-formato="feed">
+          <img id="previa" alt="Vista previa" hidden draggable="false">
+          <video id="video" controls playsinline preload="metadata" hidden></video>
+          <div class="soltar" id="soltar">
+            <button type="button" class="boton principal" id="elegir"><svg class="ico" aria-hidden="true"><use href="iconos.svg#foto"/></svg>Elegir foto o video</button>
+            <button type="button" class="boton suave solo-tactil" id="sacar"><svg class="ico" aria-hidden="true"><use href="iconos.svg#camara"/></svg>Sacar una foto</button>
+            <p class="solo-mouse">También podés arrastrarla hasta acá</p>
+          </div>
+          <div class="subiendo" id="subiendo" hidden>
+            <p id="subiendo-texto">Subiendo</p>
+            <progress id="subiendo-barra" max="100" value="0" aria-label="Avance de la subida"></progress>
+            <button type="button" class="boton suave" id="cancelar-subida">Cancelar</button>
+          </div>
+          <div class="zona-segura" id="zona-segura" hidden aria-hidden="true"><span>Acá tapa el nombre de la cuenta</span><span>Acá tapan los botones</span></div>
+          <div class="agarre" id="agarre" tabindex="0" role="group" hidden></div>
+          <svg class="tirador" id="tirador" aria-hidden="true"><line id="tirador-linea"/><circle id="tirador-desde" r="5"/><circle id="tirador-hasta" r="13"/></svg>
+          <div class="mapa" id="mapa" hidden aria-hidden="true"><img id="mapa-foto" alt=""><span id="mapa-marco"></span></div>
+        </div>
+        <p class="error" id="error-mesa" role="alert"></p>
+      </div>
+
+      <div class="ajustes" id="ajustes" hidden>
+        <div class="ajuste-fila" id="fila-archivo">
+          <button type="button" class="boton suave" id="cambiar-archivo">Cambiar archivo</button>
+          <button type="button" class="boton suave" id="quitar-archivo">Quitar</button>
+          <button type="button" class="boton suave" id="ver-armado" hidden><svg class="ico" aria-hidden="true"><use href="iconos.svg#ver"/></svg><span>Ver cómo queda</span></button>
+        </div>
+        <div id="mover">
+          <fieldset>
+            <legend class="oculto">Qué se mueve al arrastrar</legend>
+            <div class="tira">
+              <label id="op-foto"><input type="radio" name="mover" value="foto" checked><span>Mover foto</span></label>
+              <label id="op-texto"><input type="radio" name="mover" value="texto"><span>Mover texto</span></label>
+            </div>
+          </fieldset>
+          <div class="ajuste-fila" id="ctl-foto">
+            <label for="zoom">Acercar</label>
+            <input type="range" id="zoom" min="1" max="3" step="0.01" value="1">
+            <button type="button" class="boton suave" data-centrar>Volver al centro</button>
+          </div>
+          <div class="ajuste-fila" id="ctl-texto" hidden>
+            <button type="button" class="boton suave letra-chica" id="letra-menos" aria-label="Achicar el texto">A−</button>
+            <output id="letra-valor" aria-live="polite">100 %</output>
+            <button type="button" class="boton suave letra-grande" id="letra-mas" aria-label="Agrandar el texto">A+</button>
+            <button type="button" class="boton suave" data-centrar>Volver al centro</button>
+          </div>
+          <p class="ayuda" id="ayuda-mover"></p>
+        </div>
+        <label class="tilde" id="op-zona"><input type="checkbox" id="ver-zona"><span>Mostrar lo que tapa la aplicación</span></label>
+      </div>
+    </div>
+
+    <div class="zona-datos pila">
+      <details class="ayudante" id="ayudante">
+        <summary>Armar los textos con otra IA</summary>
+        <div class="pila">
+          <div class="campo">
+            <label for="noticia">Pegá acá tu noticia <span class="opcional">(si querés)</span></label>
+            <textarea id="noticia" rows="3" aria-describedby="noticia-ayuda"></textarea>
+            <p class="ayuda" id="noticia-ayuda">El prompt se copia junto con la noticia. Después lo pegás en la IA que uses.</p>
+            <button type="button" class="boton principal" id="copiar-prompt" disabled>Copiar prompt de Voz Vecinal</button>
+            <p class="ayuda" id="prompt-aviso" role="status"></p>
+            <details id="ver-prompt"><summary>Ver prompt</summary><textarea id="prompt" rows="8" readonly aria-label="Prompt de Voz Vecinal"></textarea></details>
+          </div>
+          <div class="campo">
+            <label for="respuesta">Pegá acá la respuesta de la IA</label>
+            <textarea id="respuesta" rows="4"></textarea>
+            <button type="button" class="boton suave" id="repartir">Repartir en los casilleros</button>
+            <p class="error" id="reparto-error" role="alert"></p>
+          </div>
+        </div>
+      </details>
+      <div class="reparto" id="reparto" hidden>
+        <p id="reparto-aviso" class="franja-aviso" role="alert"></p>
+        <p id="reparto-texto" role="status"></p>
+        <button type="button" class="enlace" id="deshacer">Deshacer</button>
+      </div>
+      <div class="pila" id="datos-placa">
+        <div class="campo">
+          <div class="campo-cabeza"><label for="titulo" id="titulo-rotulo">Título de la placa</label><span class="cuenta" id="titulo-cuenta"></span></div>
+          <textarea id="titulo" rows="2" aria-describedby="titulo-cuenta"></textarea>
+          <div class="ajuste-fila" id="campo-resaltar"><button type="button" class="boton suave" id="resaltar" aria-describedby="ayuda-resaltar">Resaltar palabra</button><p class="ayuda" id="ayuda-resaltar">Seleccioná una palabra del título: sale en el color del diario.</p></div>
+          <label class="tilde" id="op-siempre" hidden><input type="checkbox" id="siempre"><span>Mostrar el título durante todo el video</span></label>
+        </div>
+        <div class="campo" id="campo-bajada">
+          <div class="campo-cabeza"><label for="bajada">Bajada <span class="opcional">(si querés)</span></label><span class="cuenta" id="bajada-cuenta"></span></div>
+          <textarea id="bajada" rows="2"></textarea>
+        </div>
+        <fieldset id="campo-categoria"><legend>Categoría</legend><div class="fichas" id="categorias"></div></fieldset>
+        <fieldset id="campo-diseno"><legend>Diseño</legend><div class="fichas" id="disenos"></div></fieldset>
+      </div>
+      <p class="ayuda" id="nota-reel" hidden>Con una foto armamos un video de 8 segundos con un movimiento suave.</p>
+      <label class="tilde" id="op-musica" hidden><input type="checkbox" id="musica"><span>Agregar música de fondo</span></label>
+
+      <div class="campo" id="campo-copy">
+        <div class="campo-cabeza"><label for="copy">Texto que acompaña</label><span class="cuenta" id="copy-cuenta"></span></div>
+        <textarea id="copy" rows="8" aria-describedby="copy-cuenta"></textarea>
+        <button type="button" class="boton suave" id="mayusculas">Título en MAYÚSCULAS</button>
+        <label for="hashtags" class="sub">Hashtags</label>
+        <textarea id="hashtags" rows="2" autocapitalize="none" spellcheck="false"></textarea>
+      </div>
+      <p class="ayuda" id="nota-historia" hidden>Las historias no llevan texto aparte. Lo que quieras decir tiene que ir en la imagen o en el video.</p>
+
+      <fieldset>
+        <legend>¿Dónde sale?</legend>
+        <div class="redes">
+          <label class="tilde"><input type="checkbox" name="red" value="fb" checked><span>Facebook</span></label>
+          <label class="tilde"><input type="checkbox" name="red" value="ig" checked><span>Instagram</span></label>
+        </div>
+      </fieldset>
+    </div>
+    <div class="zona-publicar">
+      <p class="error" id="falta" role="alert"></p>
+      <button class="boton publicar ancho" id="publicar"></button>
+    </div>
+  </form>
+  <input type="file" id="archivo" accept="image/jpeg,image/png,image/webp,image/heic,image/heif,video/mp4,video/quicktime,.heic,.heif,.mov,.mp4" aria-label="Elegir foto o video" hidden>
+  <input type="file" id="camara" accept="image/*" capture="environment" aria-label="Sacar una foto" hidden>
+</section>
+
+<section id="v-piezas" aria-labelledby="t-piezas" hidden>
+  <div class="piezas-cabeza">
+    <h2 id="t-piezas">Mis piezas de Voz Vecinal</h2>
+    <div class="tira" role="group" aria-label="Qué piezas ver">
+      <label><input type="radio" name="filtro" value="todas" checked><span>Todas</span></label>
+      <label><input type="radio" name="filtro" value="borrador"><span>Borradores</span></label>
+      <label><input type="radio" name="filtro" value="publicada"><span>Publicadas</span></label>
+    </div>
+  </div>
+  <p class="error" id="error-piezas" role="alert"></p>
+  <div id="lista-piezas"></div>
+</section>
+</main>
+
+<dialog id="d-publicar" class="hoja" aria-labelledby="dp-titulo">
+  <h2 id="dp-titulo" tabindex="-1"></h2>
+  <div class="hoja-cuerpo">
+    <article class="muestra">
+      <div class="muestra-cuenta"><img src="logos/voz-icono.png" alt=""><b id="dp-cuenta"></b></div>
+      <div class="muestra-medio" id="dp-medio"></div>
+      <p class="muestra-copy" id="dp-copy"></p>
+    </article>
+    <div class="hoja-lado">
+      <ul class="destinos" id="dp-destinos"></ul>
+      <p id="dp-paso" class="paso" role="status"></p>
+      <p id="dp-error" class="error" role="alert"></p>
+      <div class="acciones" id="dp-acciones"></div>
+    </div>
+  </div>
+</dialog>
+
+<dialog id="d-diarios" class="hoja angosta" aria-labelledby="dd-titulo">
+  <div class="hoja-cabeza"><h2 id="dd-titulo">Cambiar de diario</h2><button type="button" class="boton suave cuadrado" id="dd-cerrar" aria-label="Cerrar"><svg class="ico" aria-hidden="true"><use href="iconos.svg#cerrar"/></svg></button></div>
+  <nav class="lista-diarios" aria-label="Diarios"><a href="voz.html" data-diario="voz"><img src="logos/voz.webp" alt=""><span>Voz Vecinal</span></a><a href="jsf.html" data-diario="jsf"><img src="logos/jsf.webp" alt=""><span>Jujuy Sin Filtro</span></a></nav>
+</dialog>
+
+<dialog id="d-clave" class="hoja angosta" aria-labelledby="dc-titulo">
+  <form id="f-clave" class="pila" novalidate>
+    <h2 id="dc-titulo">Poné la clave para seguir</h2>
+    <p id="dc-nota"></p>
+    <input type="text" name="usuario" autocomplete="username" value="voz-jsf" hidden>
+    <div class="campo">
+      <label for="clave">Clave</label>
+      <div class="clave-fila">
+        <input id="clave" type="password" autocomplete="current-password" autocapitalize="none" spellcheck="false" aria-describedby="clave-error" required>
+        <button type="button" class="boton suave" id="ver-clave" aria-pressed="false">Mostrar</button>
+      </div>
+      <p class="error" id="clave-error" role="alert"></p>
+    </div>
+    <button class="boton principal ancho" id="entrar">Entrar</button>
+  </form>
+</dialog>
+
+<dialog id="d-seguro" class="hoja angosta" aria-labelledby="ds-texto">
+  <h2 id="ds-texto"></h2>
+  <div class="acciones"><button type="button" class="boton peligro" id="ds-si"></button><button type="button" class="boton suave" id="ds-no">No, dejarlo como está</button></div>
+</dialog>
+<noscript>Para usar esta página hay que activar JavaScript en el navegador.</noscript>
+<script src="config.js?v=fe37eff7"></script>
+<script type="module" src="js/diario.js?v=fe37eff7"></script>
+</body>
+</html>

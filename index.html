@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="es-AR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' blob: data: https://n8n.consultorarz.com; media-src blob: https://n8n.consultorarz.com; connect-src https://n8n.consultorarz.com blob:; base-uri 'none'; form-action 'none'">
+<meta name="robots" content="noindex, nofollow, noarchive">
+<meta name="referrer" content="no-referrer">
+<meta name="color-scheme" content="only light">
+<title>Voz Vecinal y Jujuy Sin Filtro</title>
+<link rel="icon" href="logos/voz-icono.png">
+<link rel="apple-touch-icon" href="logos/voz-icono.png">
+<link rel="preload" href="letras/barlow-regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="estilos.css?v=fe37eff7">
+</head>
+<body class="entrada">
+<main class="entrada-caja">
+  <h1 id="titulo-entrada">Publicar en tus diarios</h1>
+  <form id="f-clave" class="pila" novalidate hidden>
+    <input type="text" name="usuario" autocomplete="username" value="voz-jsf" hidden>
+    <div class="campo">
+      <label for="clave">Clave</label>
+      <div class="clave-fila">
+        <input id="clave" type="password" autocomplete="current-password" autocapitalize="none" spellcheck="false" aria-describedby="clave-error" required>
+        <button type="button" class="boton suave" id="ver-clave" aria-pressed="false">Mostrar</button>
+      </div>
+      <p class="error" id="clave-error" role="alert"></p>
+    </div>
+    <button class="boton principal ancho" id="entrar">Entrar</button>
+  </form>
+  <nav id="diarios" class="lista-diarios" aria-labelledby="titulo-entrada"><a href="voz.html" data-diario="voz"><img src="logos/voz.webp" alt=""><span>Voz Vecinal</span></a><a href="jsf.html" data-diario="jsf"><img src="logos/jsf.webp" alt=""><span>Jujuy Sin Filtro</span></a></nav>
+  <button type="button" class="enlace" id="salir" hidden>Salir de este equipo</button>
+</main>
+<noscript>Para usar esta página hay que activar JavaScript en el navegador.</noscript>
+<script src="config.js?v=fe37eff7"></script>
+<script type="module" src="js/entrada.js?v=fe37eff7"></script>
+</body>
+</html>
