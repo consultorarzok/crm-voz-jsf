@@ -1,5 +1,5 @@
 // La hoja de publicar: confirmar, seguir el avance y mostrar cómo salió en cada red.
-import { $, h, icono, api, seguir, armarFinal, memoria, direccion, SinRed } from './base.js?v=fe37eff7';
+import { $, h, icono, api, seguir, armarFinal, memoria, direccion, SinRed } from './base.js?v=fbb8af94';
 
 export const RED = { fb: 'Facebook', ig: 'Instagram' };
 const COMO = { feed: 'como publicación', cuadrada: 'como publicación', historia: 'como historia', reel: 'como Reel' };
@@ -34,7 +34,7 @@ export function crearHoja(o) {
   function base(pieza, redes) {
     d.classList.remove('salio'); vez++; trabada = false; error.textContent = ''; paso.textContent = ''; acciones.replaceChildren();
     $('#dp-cuenta').textContent = o.datos().igUsuario || o.NOMBRE;
-    copy.textContent = pieza.formato === 'historia' ? '' : (pieza.copy || '').replace(/\n+/g, '\n');
+    copy.textContent = pieza.formato === 'historia' ? '' : pieza.copy || ''; copy.scrollTop = 0; $('#dp-revisar').hidden = true;
     destinos.replaceChildren(...redes.map((r) => h('li', {}, h('span', { class: 'punto' }), h('span', {}, h('b', {}, RED[r]), ' ' + COMO[pieza.formato]))));
     if (!d.open) d.showModal();
     return vez;
@@ -49,11 +49,12 @@ export function crearHoja(o) {
   }
 
   // 1. Confirmar: primero se arma el archivo final, para que se vea exactamente lo que sale.
-  async function confirmar({ pieza, redes, imagen, guardar }) {
+  async function confirmar({ pieza, redes, imagen, guardar, avisos = [] }) {
     const mia = base(pieza, redes), sigo = () => mia === vez && d.open;
     titulo.textContent = `Vas a publicar en ${o.NOMBRE}`; titulo.focus();
     mostrarMedio(null, imagen);
-    const si = boton('Sí, publicar', 'publicar', () => { if (si.disabled) return; si.disabled = true; publicar(guardada, redes); });
+    $('#dp-revisar').hidden = !avisos.length; $('#dp-revisar-lista').replaceChildren(...avisos.map((x) => h('li', {}, x)));
+    const si = boton(avisos.length ? 'Publicar igual' : 'Sí, publicar', 'publicar', () => { if (si.disabled) return; si.disabled = true; publicar(guardada, redes); });
     si.disabled = true;
     acciones.replaceChildren(si, boton('Volver a editar', 'suave', () => d.close()));
     let guardada = null;

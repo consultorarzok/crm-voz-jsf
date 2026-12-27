@@ -1,9 +1,9 @@
 // Página de un diario: arma el editor, guarda solo y conecta con "publicar" y "mis piezas".
-import { $, $$, h, api, subir, memoria, alPedirClave, armarClave, hayFicha, SinRed, Falla } from './base.js?v=fe37eff7';
-import { crearMesa } from './mesa.js?v=fe37eff7';
-import { crearHoja } from './publicar.js?v=fe37eff7';
-import { crearPiezas } from './piezas.js?v=fe37eff7';
-import { repartir } from './textos.js?v=fe37eff7';
+import { $, $$, h, api, subir, memoria, alPedirClave, armarClave, hayFicha, SinRed, Falla } from './base.js?v=fbb8af94';
+import { crearMesa } from './mesa.js?v=fbb8af94';
+import { crearHoja } from './publicar.js?v=fbb8af94';
+import { crearPiezas } from './piezas.js?v=fbb8af94';
+import { repartir, unirCopy, revisarDatos, esRespuestaIA } from './textos.js?v=fbb8af94';
 
 const DIARIO = document.documentElement.dataset.diario, NOMBRE = document.documentElement.dataset.nombre;
 const LIENZO = { feed: [1080, 1350], cuadrada: [1080, 1080], historia: [1080, 1920], reel: [1080, 1920] };
@@ -17,7 +17,7 @@ let turnoSubida = null;          // para cancelar la subida en curso
 function nuevo() {
   return {
     p: { diario: DIARIO, tipo: 'placa', formato: 'feed', archivo: null, categoria: '', titulo: '', bajada: '', diseno: '', encuadre: { x: 0.5, y: 0.5, zoom: 1 }, texto: { dx: 0, dy: 0, escala: 1 }, marca: true, tituloSiempre: false, musica: false, copy: '' },
-    modo: 'diseno', forma: 'feed', cuerpo: '', tags: datos.tags || '', redes: ['fb', 'ig'], arch: null, foco: null, version: 0,
+    modo: 'diseno', forma: 'feed', cuerpo: '', avisoIA: '', tags: datos.tags || '', redes: ['fb', 'ig'], arch: null, foco: null, version: 0,
   };
 }
 const vacia = () => !E.p.archivo && !E.p.titulo.trim() && !E.p.bajada.trim() && !E.cuerpo.trim();
@@ -51,7 +51,7 @@ function preguntar(texto, si) {
 // ---------- Guardado ----------
 let relojGuardar = 0, cola = Promise.resolve(), pendiente = false;
 const aviso = (t) => { $('#guardado').textContent = t; };
-const copyFinal = (e = E) => (e.p.formato === 'historia' ? '' : [e.cuerpo.trim(), e.tags.trim()].filter(Boolean).join('\n\n'));
+const copyFinal = (e = E) => (e.p.formato === 'historia' ? '' : unirCopy(e.cuerpo, e.tags));
 function pieza(e = E) {
   const p = structuredClone(e.p);
   p.tipo = esVideo(e) ? 'video' : conPlaca(e) ? 'placa' : 'lista';
@@ -199,6 +199,11 @@ const enUnaLinea = (t) => t.replace(/\s*\n\s*/g, ' ');
 $('#titulo').oninput = (e) => { E.p.titulo = enUnaLinea(e.target.value); cuentas(); $('#editor').classList.toggle('con-algo', hayQueVer()); mesa.pintar(); cambio(); };
 $('#bajada').oninput = (e) => { E.p.bajada = enUnaLinea(e.target.value); cuentas(); cambio(); };
 $('#copy').oninput = (e) => { E.cuerpo = e.target.value; cuentas(); cambio({ previa: false }); };
+// Si pegan acá la respuesta entera de la IA, la repartimos en los casilleros.
+$('#copy').onpaste = (e) => {
+  const t = e.clipboardData?.getData('text/plain') || ''; if (!esRespuestaIA(t)) return;
+  e.preventDefault(); $('#respuesta').value = t; $('#repartir').click();
+};
 $('#hashtags').oninput = (e) => { E.tags = e.target.value; cuentas(); cambio({ previa: false }); };
 $('#musica').onchange = (e) => { E.p.musica = e.target.checked; cambio(); };
 $('#siempre').onchange = (e) => { E.p.tituloSiempre = e.target.checked; cambio(); };
@@ -227,7 +232,8 @@ $('#mayusculas').onclick = () => {
 // ---------- Textos con otra IA ----------
 // El prompt se trae antes del toque: el iPhone solo deja copiar en el momento exacto en que se toca.
 let prompt = '', previoReparto = null;
-const conNoticia = () => prompt + ($('#noticia').value.trim() ? '\n' + $('#noticia').value.trim() + '\n' : '');
+const hoyEs = () => 'HOY ES ' + new Intl.DateTimeFormat('es-AR', { dateStyle: 'full', timeZone: 'America/Argentina/Jujuy' }).format(new Date()) + '. Usá esta fecha solo para saber si algo ya pasó.\n\n';
+const conNoticia = () => (prompt ? hoyEs() + prompt : '') + ($('#noticia').value.trim() ? '\n' + $('#noticia').value.trim() + '\n' : '');
 async function traerPrompt() {
   const b = $('#copiar-prompt');
   try { prompt = String((await api('/prompt?diario=' + DIARIO)).prompt || '').trimEnd(); $('#prompt').value = conNoticia(); $('#prompt-aviso').textContent = ''; }
@@ -259,20 +265,21 @@ $('#repartir').onclick = async () => {
   const pisa = (r.titulo && E.p.titulo.trim() && r.titulo !== E.p.titulo) || (r.bajada && E.p.bajada.trim() && r.bajada !== E.p.bajada) || (r.copy && E.cuerpo.trim() && r.copy !== E.cuerpo);
   if (pisa && !(await preguntar('Ya hay textos escritos. ¿Los cambiamos por los de la IA?', 'Sí, cambiarlos'))) return;
   if (quien !== E) return;
-  previoReparto = { titulo: E.p.titulo, bajada: E.p.bajada, categoria: E.p.categoria, cuerpo: E.cuerpo, tags: E.tags, respuesta: c.value };
+  previoReparto = { titulo: E.p.titulo, bajada: E.p.bajada, categoria: E.p.categoria, cuerpo: E.cuerpo, tags: E.tags, avisoIA: E.avisoIA, respuesta: c.value };
   const puso = [], falto = [], conBajada = o.usaBajada && !esVideo();
   if (r.titulo) { E.p.titulo = r.titulo; puso.push('el título'); } else falto.push('el título');
   if (conBajada) { if (r.bajada !== undefined) { E.p.bajada = r.bajada; if (r.bajada) puso.push('la bajada'); } else falto.push('la bajada'); }
   if (r.categoria) { E.p.categoria = r.categoria; puso.push('la categoría'); } else if (o.categorias.length && !r.categoriaRara) falto.push('la categoría');
   if (r.copy) { E.cuerpo = r.copy; puso.push('el texto que acompaña'); } else falto.push('el texto que acompaña');
+  E.avisoIA = r.aviso || '';
   if (r.tags) E.tags = r.tags;      // los que trajo la IA ya incluyen los del diario; si no trajo, quedan los de siempre
   c.value = ''; $('#ayudante').open = false;
-  mostrarReparto(`Listo: pusimos ${juntar(puso)}.${falto.length ? ` No vino ${juntar(falto)}.` : ''}${r.categoriaRara ? ` La categoría “${r.categoriaRara}” no está en este diario: elegila vos.` : ''} Revisalos antes de publicar.`, r.aviso);
+  mostrarReparto(`Listo: pusimos ${juntar(puso)}.${falto.length ? ` No vino ${juntar(falto)}.` : ''}${r.categoriaRara ? ` La categoría “${r.categoriaRara}” no está en este diario: elegila vos.` : ''}${r.sobra ? ` Sacamos esto del final: “${r.sobra.slice(0, 120)}”.` : ''} Revisalos antes de publicar.`, r.aviso);
   pintar(); cambio({ ya: true }); $('#reparto').scrollIntoView({ block: 'nearest' });
 };
 $('#deshacer').onclick = () => {
   const v = previoReparto; if (!v) return; previoReparto = null;
-  E.p.titulo = v.titulo; E.p.bajada = v.bajada; E.p.categoria = v.categoria; E.cuerpo = v.cuerpo; E.tags = v.tags;
+  E.p.titulo = v.titulo; E.p.bajada = v.bajada; E.p.categoria = v.categoria; E.cuerpo = v.cuerpo; E.tags = v.tags; E.avisoIA = v.avisoIA || '';
   $('#respuesta').value = v.respuesta; mostrarReparto('Volvieron los textos de antes.'); pintar(); cambio({ ya: true });
 };
 
@@ -289,10 +296,10 @@ function limpiar() {
   pintar(); scrollTo(0, 0);
 }
 // Abre una pieza guardada en el editor.
-async function abrir(g, { formato } = {}) {
+async function abrir(g, { formato, redes } = {}) {
   if (pendiente && !vacia() && E.p.id !== g.id) await guardar().catch(() => {});
   limpiar();
-  const { p } = E;
+  const { p } = E; if (redes?.length) E.redes = [...redes];
   for (const k of Object.keys(p)) if (g[k] !== undefined && g[k] !== null) p[k] = structuredClone(g[k]);
   p.id = g.id; p.diario = DIARIO; if (formato) p.formato = formato;
   E.modo = g.tipo === 'lista' || (g.tipo === 'video' && g.marca === false) ? 'lista' : 'diseno';
@@ -305,6 +312,7 @@ async function abrir(g, { formato } = {}) {
   if (location.hash !== '#crear') location.hash = '#crear';
   vista(); pintar();
   if (formato) { p.texto = { dx: 0, dy: 0, escala: 1 }; cambio({ ya: true }); } else { guardarAca(); mesa.pedir(true); aviso('Borrador guardado'); }
+  if (redes?.length === 1) $('#falta').textContent = `La anterior ya salió en ${redes[0] === 'ig' ? 'Facebook' : 'Instagram'}: dejamos marcada solo ${redes[0] === 'ig' ? 'Instagram' : 'Facebook'}.`;
 }
 
 // ---------- Publicar ----------
@@ -320,7 +328,8 @@ $('#editor').onsubmit = async (ev) => {
   if (conPlaca() && !esVideo() && !E.p.titulo.trim()) return falta('Falta el título de la placa.', $('#titulo'));
   if (!E.redes.length) return falta('Elegí al menos una red: Facebook o Instagram.', $('[name=red]'));
   if (n > TOPE_COPY) return falta(`El texto que acompaña se pasa por ${n - TOPE_COPY} letras. El máximo es ${TOPE_COPY}.`, $('#copy'));
-  await hoja.confirmar({ pieza: pieza(), redes: [...E.redes], imagen: mesa.imagen(), guardar });
+  const lista = pieza();
+  await hoja.confirmar({ pieza: lista, redes: [...E.redes], imagen: mesa.imagen(), guardar, avisos: [E.avisoIA && `La IA avisó: ${E.avisoIA}`, ...revisarDatos({ ...lista, titulo: conPlaca() ? lista.titulo : '', bajada: conPlaca() ? lista.bajada : '' })].filter(Boolean) });
 };
 
 // ---------- Vistas ----------

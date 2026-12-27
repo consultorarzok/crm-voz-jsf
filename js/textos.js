@@ -6,6 +6,8 @@ const clave = (e) => { const x = llano(e); return x.startsWith('titulo') ? 'titu
 const vacio = (t) => /^(?:[-–—.]*|n\/?a|ningun[ao]|sin bajada|\(?vac[ií][ao]\)?|no corresponde)$/i.test(t.trim());
 const sinComillas = (t) => t.trim().replace(/^[\[“”"«'‘]+(?=.*[\]“”"»'’]$)|(?<=^[\[“”"«'‘].*)[\]“”"»'’]+$/g, '').trim();
 
+const SOLO_TAGS = /^\s*(?:hashtags?\s*:\s*)?(?:#[\p{L}\p{N}_]+[\s,.]*)+$/iu;
+
 export function repartir(crudo, { categorias = [], resalta = false } = {}) {
   let t = String(crudo || '').normalize('NFC').replace(/\r\n?/g, '\n').replace(/[\u200b\u200e\u200f\ufeff]/g, '').replace(/\u00a0/g, ' ');
   // Si la respuesta viene en un bloque de código, lo de afuera es charla. El aviso puede haber quedado afuera.
@@ -36,12 +38,58 @@ export function repartir(crudo, { categorias = [], resalta = false } = {}) {
   if (partes.copy) {
     let l = partes.copy.join('\n').replace(/\*\*(.+?)\*\*/g, '$1').replace(/__(.+?)__/g, '$1').replace(/\*\*/g, '').replace(/^#{1,6}\s+/gm, '').replace(/^\s*[-*_]{3,}\s*$/gm, '').split('\n').map((x) => x.trimEnd());
     while (l.length && !l.at(-1).trim()) l.pop();
+    // Lo que la IA agrega después de los hashtags (un aviso, "¿querés otra versión?") no es parte de la publicación.
+    let ult = -1; l.forEach((x, n) => { if (SOLO_TAGS.test(x)) ult = n; });
+    if (ult >= 0 && ult < l.length - 1) {
+      const extra = l.slice(ult + 1).join(' ').replace(/\s+/g, ' ').trim(); l = l.slice(0, ult + 1);
+      if (/^AVISO\s*:/i.test(extra)) r.aviso = [r.aviso, extra.replace(/^AVISO\s*:\s*/i, '')].filter(Boolean).join(' '); else if (extra) r.sobra = extra;
+    }
     // Los hashtags del final van a su casillero.
     const tags = [];
-    while (l.length && /^\s*(?:hashtags?\s*:\s*)?(?:#[\p{L}\p{N}_]+[\s,]*)+$/iu.test(l.at(-1))) { tags.unshift(...l.pop().match(/#[\p{L}\p{N}_]+/gu)); while (l.length && !l.at(-1).trim()) l.pop(); }
+    while (l.length && SOLO_TAGS.test(l.at(-1))) { tags.unshift(...l.pop().match(/#[\p{L}\p{N}_]+/gu)); while (l.length && !l.at(-1).trim()) l.pop(); }
     const x = l.join('\n').replace(/\n{3,}/g, '\n\n').trim();
     if (x) r.copy = x;
     if (tags.length) { const vistos = new Set(); r.tags = tags.filter((g) => !vistos.has(g.toLowerCase()) && vistos.add(g.toLowerCase())).join(' '); }
   }
   return r;
+}
+
+// Junta el texto con los hashtags sin repetir ninguno, aunque el texto ya los traiga al final.
+export function unirCopy(cuerpo, tags) {
+  const l = String(cuerpo || '').trim().split('\n'), delTexto = [];
+  while (l.length && (!l.at(-1).trim() || SOLO_TAGS.test(l.at(-1)))) delTexto.unshift(...(l.pop().match(/#[\p{L}\p{N}_]+/gu) || []));
+  const vistos = new Set(), todos = [...delTexto, ...String(tags || '').trim().split(/\s+/)].filter((x) => { const k = x.toLowerCase(); return x && !vistos.has(k) && vistos.add(k); });
+  return [l.join('\n').trim(), todos.join(' ')].filter(Boolean).join('\n\n');
+}
+// ¿Pegaron la respuesta entera de la IA en el casillero del texto?
+export const esRespuestaIA = (t) => /^[\s>#*_-]*(?:T[IÍ]TULO\s+(?:DE\s+(?:LA\s+)?)?PLACA|COPY)\s*[*_]*\s*:/m.test(String(t || ''));
+
+// Repaso antes de publicar. Son avisos: ayudan a no olvidar un dato, nunca frenan.
+const DIA = /(?<!\p{L})(?:lunes|martes|mi[eé]rcoles|jueves|viernes|s[aá]bados?|domingos?|\d{1,2}\/\d{1,2}|\d{1,2}(?:°|º)? de (?:enero|febrero|marzo|abril|mayo|junio|julio|agosto|sep?tiembre|octubre|noviembre|diciembre))(?!\p{L})/iu;
+const HORA = /(?<!\p{L})\d{1,2}(?:[:.]\d{2})?\s*(?:hs?|horas)(?!\p{L})|(?<!\d)\d{1,2}[:.]\d{2}(?!\d)|(?<!\p{L})(?:a las|desde las|a partir de las|de) \d{1,2}(?: a | y )/iu;
+const LUGAR = /(?<!\p{L})(?:calles?|avenida|av\.|barrios?|plaza|esquina|ruta|manzana|escuela|colegio|hospital|club|centro|cic|estadio|sal[oó]n|n\.?º|localidad|facultad|universidad|teatro|parque|predio|sede|municipalidad|capilla|parroquia|iglesia|terminal|complejo|polideportivo|biblioteca|museo|anfiteatro)(?!\p{L})/iu;
+const CONTACTO = /\d[\d\s-]{5,}\d|(?<!\d)(?:911|147|107|100)(?!\d)|@\w/;
+export function revisarDatos(p) {
+  const historia = p.formato === 'historia', a = [];
+  const copy = historia ? '' : p.copy || '', cuerpo = copy.replace(/#[\p{L}\p{N}_]+/gu, '').trim();
+  const t = [p.titulo, p.bajada, copy].filter(Boolean).join('\n').replace(/\*/g, '');
+  if (!historia && !cuerpo) a.push('No tiene texto que acompañe: salen solo los hashtags.');
+  if (/^\s*(?:AVISO|T[IÍ]TULO PLACA|BAJADA|CATEGOR[IÍ]A|COPY)\s*:/m.test(copy)) a.push('Quedaron etiquetas de la otra IA en el texto (AVISO, COPY, TITULO PLACA). Sacalas.');
+  if (/(?<!\p{L})(?:undefined|null|NaN)(?!\p{L})|\[[^\]\n]{3,}\]|\bX{3,}\b/u.test(t)) a.push('Quedó un espacio sin completar en el texto.');
+  const falta = [];
+  if (/(?<!\p{L})(?:se busca a|buscan a|b[uú]squeda de|desaparecid[oa]s?|paradero)(?!\p{L})/iu.test(t)) {
+    if (!/\p{Lu}\p{Ll}+ \p{Lu}\p{Ll}+/u.test([p.titulo, ...cuerpo.split('\n').slice(1)].join('\n'))) falta.push('nombre y apellido');
+    if (!/\d{1,2} años/i.test(t)) falta.push('la edad');
+    if (!DIA.test(t)) falta.push('desde cuándo falta');
+    if (!LUGAR.test(t)) falta.push('dónde la vieron por última vez');
+    if (!CONTACTO.test(t)) falta.push('el teléfono para avisar');
+    if (falta.length) a.push(`Es una búsqueda y no encontramos: ${falta.join(', ')}.`);
+  } else if (/(?<!\p{L})(?:vacun|jornada|inscri|turnos?(?!\p{L})|cortes? de|feria(?!do)|curso|taller|festival|beca|convocatoria|operativo|charla|funci[oó]n|misas?(?!\p{L}))/iu.test(t)) {
+    if (!DIA.test(t)) falta.push('qué día es');
+    if (!HORA.test(t)) falta.push('a qué hora');
+    if (!LUGAR.test(t)) falta.push('dónde es');
+    if (falta.length) a.push(`No encontramos ${falta.join(', ')}.${historia ? ' La historia no lleva texto: si hace falta, ponelo en el título.' : ''}`);
+  }
+  if (/(?<!\p{L})(?:hoy|ayer|esta noche|(?<!(?:la|a la|de|por la|esta) )mañana)(?!\p{L})/iu.test(t)) a.push('Dice “hoy”, “ayer” o “mañana”: mejor poné la fecha.');
+  return a;
 }

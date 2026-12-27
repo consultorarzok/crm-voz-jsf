@@ -1,6 +1,6 @@
 // "Mis piezas": borradores y publicadas de este diario.
-import { $, $$, h, icono, api, armarFinal, direccion } from './base.js?v=fe37eff7';
-import { RED, enlace, duda, listar } from './publicar.js?v=fe37eff7';
+import { $, $$, h, icono, api, armarFinal, direccion } from './base.js?v=fbb8af94';
+import { RED, enlace, duda, listar } from './publicar.js?v=fbb8af94';
 
 const FORMATO = { feed: 'Publicación vertical', cuadrada: 'Publicación cuadrada', historia: 'Historia', reel: 'Reel' };
 const hora = new Intl.DateTimeFormat('es-AR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: 'America/Argentina/Jujuy' });
@@ -51,7 +51,7 @@ export function crearPiezas(o) {
           !borrador && faltan.length > 0 && accion(`Reintentar en ${faltan.map((r) => RED[r]).join(' e ')}`, () => { o.hoja.publicar(p, faltan); }, 'principal'),
           p.estado === 'publicada' && !dud.fb && !dud.ig && (p.pendientes || []).length === 1 && accion(`Publicar también en ${RED[p.pendientes[0]]}`, () => { o.hoja.confirmar({ pieza: p, redes: p.pendientes, imagen: mini, guardar: async () => p }); }),
           ...['fb', 'ig'].map((r) => { const a = pub[r] && enlace(pub[r].link, `Ver en ${RED[r]}`); if (a) a.className = 'boton suave'; return a; }),
-          accion('Duplicar', async () => { const g = (await api('/piezas/duplicar', { metodo: 'POST', cuerpo: { id: p.id } })).pieza; await o.abrir(g); }),
+          accion('Duplicar', async () => { const g = (await api('/piezas/duplicar', { metodo: 'POST', cuerpo: { id: p.id } })).pieza; await o.abrir(g, p.estado === 'parcial' && (p.pendientes || []).length === 1 ? { redes: p.pendientes } : {}); }),
           (p.archivo || p.final || p.titulo) && accion('Descargar', (b) => descargar(p, nombre, b)),
           borrador && accion('Borrar', async () => {
             if (!(await o.preguntar(`¿Borrar el borrador “${nombre.slice(0, 80)}”? No se puede recuperar.`, 'Sí, borrar'))) return;

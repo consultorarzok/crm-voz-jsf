@@ -107,7 +107,7 @@ export async function subir(archivo, { senal, avance }) {
   avance(1);
   for (let i = 0; ; i++) {
     try { return await api('/archivo/terminar', { metodo: 'POST', cuerpo: { subida }, senal }); }
-    catch (e) { if (!(e instanceof SinRed) || i >= 3) throw e; await esperar(2000); }
+    catch (e) { const revisando = e.codigo === 409 && e.datos?.revisando; if ((!(e instanceof SinRed) && !revisando) || i >= 100) throw e; await esperar(3000); if (senal.aborted) throw new DOMException('Cancelado', 'AbortError'); }
   }
 }
 // XMLHttpRequest porque es lo único que informa el avance real de lo enviado.
