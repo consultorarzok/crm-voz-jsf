@@ -1,5 +1,5 @@
 // La hoja de publicar: confirmar, seguir el avance y mostrar cómo salió en cada red.
-import { $, h, icono, api, seguir, armarFinal, memoria, direccion, SinRed } from './base.js?v=7071c78d';
+import { $, h, icono, api, seguir, armarFinal, memoria, direccion, SinRed } from './base.js?v=1d7fa5a6';
 
 export const RED = { fb: 'Facebook', ig: 'Instagram' };
 const COMO = { feed: 'como publicación', cuadrada: 'como publicación', historia: 'como historia', reel: 'como Reel', carrusel: 'como carrusel' };

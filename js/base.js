@@ -36,7 +36,7 @@ let ficha = memoria.leer('sesion');
 export const hayFicha = () => !!ficha;
 export const salir = () => { ficha = null; memoria.borrar('sesion'); };
 
-export class SinRed extends Error { constructor() { super('No hay conexión con el servidor. Revisá internet y probá de nuevo.'); } }
+export class SinRed extends Error { constructor() { super('No pudimos comunicarnos con el servidor. Probá de nuevo en unos segundos.'); } }
 export class Falla extends Error { constructor(m, codigo, datos) { super(m); this.codigo = codigo; this.datos = datos || {}; } }
 
 let clavePendiente = null, abrirClave = null;
@@ -81,13 +81,32 @@ export async function api(ruta, op = {}) {
   }
 }
 
+// ¿Hay internet de verdad? Algunos celulares dicen que no cuando sí hay: lo que vale es que conteste el servidor.
+export const hayInternet = () => fetch(CRM.api + '/salud', { cache: 'no-store', signal: AbortSignal.timeout?.(8000) }).then(() => true, () => false);
+
+// El celular puede no dejar leer un archivo (está en la nube, se borró, cambió). Para el navegador es igual a un corte de internet: se lee antes, así se distingue.
+async function leer(trozo, que) {
+  for (let i = 0; ; i++) {
+    try { return await trozo.arrayBuffer(); }
+    catch { if (i >= 2) throw new Falla(`El celular no nos deja leer ${que}. Si está en la nube (Google Fotos, Drive), abrilo y descargalo primero, y volvé a elegirlo.`); await esperar(500); }
+  }
+}
+
 // Subida en partes: si se corta, sigue desde donde quedó.
 export async function subir(archivo, { senal, avance }) {
-  const { subida, parte } = await api('/archivo/iniciar', { metodo: 'POST', cuerpo: { nombre: archivo.name || 'foto.jpg', bytes: archivo.size }, senal });
+  const nombre = archivo.name || 'foto.jpg', que = 'ese archivo';
+  if (archivo.size <= 31457280) archivo = new Blob([await leer(archivo, que)]);   // las fotos, enteras a memoria: ya no dependen del celular
+  let inicio;
+  for (let i = 0; !inicio; i++) {      // al volver de la galería la conexión puede estar dormida: se insiste
+    if (senal.aborted) throw new DOMException('Cancelado', 'AbortError');
+    try { inicio = await api('/archivo/iniciar', { metodo: 'POST', cuerpo: { nombre, bytes: archivo.size }, senal, limite: 20000 }); }
+    catch (e) { if ((!(e instanceof SinRed) && !(e.codigo >= 500)) || i >= 4) throw e; await esperar(1000 * (i + 1)); }
+  }
+  const { subida, parte } = inicio;
   let desde = 0, fallas = 0, tamano = parte || 4194304;
   while (desde < archivo.size) {
     try {
-      const trozo = archivo.slice(desde, desde + tamano);
+      const trozo = await leer(archivo.slice(desde, desde + tamano), que);
       desde = await enviarParte(`/archivo/parte?subida=${encodeURIComponent(subida)}&desde=${desde}`, trozo, senal, (n) => avance(Math.min(1, (desde + n) / archivo.size)));
       fallas = 0; avance(desde / archivo.size);
     } catch (e) {

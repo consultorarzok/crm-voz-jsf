@@ -1,9 +1,9 @@
 // Página de un diario: arma el editor, guarda solo y conecta con "publicar" y "mis piezas".
-import { $, $$, h, api, direccion, subir, memoria, alPedirClave, armarClave, hayFicha, SinRed, Falla } from './base.js?v=7071c78d';
-import { crearMesa } from './mesa.js?v=7071c78d';
-import { crearHoja } from './publicar.js?v=7071c78d';
-import { crearPiezas } from './piezas.js?v=7071c78d';
-import { repartir, unirCopy, revisarDatos, esRespuestaIA } from './textos.js?v=7071c78d';
+import { $, $$, h, api, direccion, subir, hayInternet, memoria, alPedirClave, armarClave, hayFicha, SinRed, Falla } from './base.js?v=1d7fa5a6';
+import { crearMesa } from './mesa.js?v=1d7fa5a6';
+import { crearHoja } from './publicar.js?v=1d7fa5a6';
+import { crearPiezas } from './piezas.js?v=1d7fa5a6';
+import { repartir, unirCopy, revisarDatos, esRespuestaIA } from './textos.js?v=1d7fa5a6';
 
 const DIARIO = document.documentElement.dataset.diario, NOMBRE = document.documentElement.dataset.nombre;
 const LIENZO = { feed: [1080, 1350], carrusel: [1080, 1350], cuadrada: [1080, 1080], historia: [1080, 1920], reel: [1080, 1920] };
@@ -95,7 +95,7 @@ function guardar() {
   cola = tarea.catch(() => {});
   return tarea;
 }
-const conexion = () => { $('#sin-conexion').hidden = navigator.onLine; };
+const conexion = async () => { $('#sin-conexion').hidden = navigator.onLine || await hayInternet(); };
 addEventListener('online', () => { conexion(); if (pendiente && !vacia()) guardar().catch(() => {}); if (cargado) mesa.pedir(true); else iniciar(); });
 addEventListener('offline', conexion);
 
