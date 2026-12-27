@@ -1,4 +1,4 @@
-import { $, armarClave, hayFicha, salir } from './base.js?v=1d7fa5a6';
+import { $, armarClave, hayFicha, salir } from './base.js?v=622e6207';
 
 function mostrar() {
   const adentro = hayFicha();

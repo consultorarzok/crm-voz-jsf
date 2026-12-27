@@ -1,6 +1,6 @@
 // "Mis piezas": borradores y publicadas de este diario.
-import { $, $$, h, icono, api, armarFinal, direccion } from './base.js?v=1d7fa5a6';
-import { RED, enlace, duda, listar } from './publicar.js?v=1d7fa5a6';
+import { $, $$, h, icono, api, armarFinal, direccion } from './base.js?v=622e6207';
+import { RED, enlace, duda, listar } from './publicar.js?v=622e6207';
 
 const FORMATO = { feed: 'Publicación vertical', cuadrada: 'Publicación cuadrada', historia: 'Historia', reel: 'Reel', carrusel: 'Carrusel' };
 const hora = new Intl.DateTimeFormat('es-AR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: 'America/Argentina/Jujuy' });

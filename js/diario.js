@@ -1,9 +1,9 @@
 // Página de un diario: arma el editor, guarda solo y conecta con "publicar" y "mis piezas".
-import { $, $$, h, api, direccion, subir, hayInternet, memoria, alPedirClave, armarClave, hayFicha, SinRed, Falla } from './base.js?v=1d7fa5a6';
-import { crearMesa } from './mesa.js?v=1d7fa5a6';
-import { crearHoja } from './publicar.js?v=1d7fa5a6';
-import { crearPiezas } from './piezas.js?v=1d7fa5a6';
-import { repartir, unirCopy, revisarDatos, esRespuestaIA } from './textos.js?v=1d7fa5a6';
+import { $, $$, h, api, direccion, subir, hayInternet, memoria, alPedirClave, armarClave, hayFicha, SinRed, Falla } from './base.js?v=622e6207';
+import { crearMesa } from './mesa.js?v=622e6207';
+import { crearHoja } from './publicar.js?v=622e6207';
+import { crearPiezas } from './piezas.js?v=622e6207';
+import { repartir, unirCopy, revisarDatos, esRespuestaIA } from './textos.js?v=622e6207';
 
 const DIARIO = document.documentElement.dataset.diario, NOMBRE = document.documentElement.dataset.nombre;
 const LIENZO = { feed: [1080, 1350], carrusel: [1080, 1350], cuadrada: [1080, 1080], historia: [1080, 1920], reel: [1080, 1920] };
@@ -137,10 +137,10 @@ function pintar() {
   $('#campo-categoria').hidden = !o.categorias.length;
   $('#op-siempre').hidden = !video; $('#siempre').checked = !!p.tituloSiempre;
   const disenos = o.disenos[p.formato] || o.disenos.feed || [];
-  if (o.categorias.length && !o.categorias.some((c) => c.n === p.categoria)) p.categoria = o.categorias[0].n;
+  if (o.categorias.length && !o.categorias.some((c) => c.n === p.categoria)) { p.categoria = o.categorias[0].n; E.categoriaSola = true; }
   if (disenos.length && !disenos.some((d) => d.id === p.diseno)) p.diseno = disenos[0].id;
   $('#campo-diseno').hidden = disenos.length < 2 || video;
-  fichas($('#categorias'), 'categoria', o.categorias.map((c) => ({ id: c.n, texto: c.n })), p.categoria, (v) => { E.p.categoria = v; cambio({ ya: true }); });
+  fichas($('#categorias'), 'categoria', o.categorias.map((c) => ({ id: c.n, texto: c.n })), p.categoria, (v) => { E.p.categoria = v; E.categoriaSola = false; cambio({ ya: true }); });
   fichas($('#disenos'), 'diseno', disenos.map((d) => ({ id: d.id, texto: d.nombre })), p.diseno, (v) => { E.p.diseno = v; cambio({ ya: true }); });
   for (const [id, v] of [['titulo', p.titulo], ['bajada', p.bajada], ['copy', E.cuerpo], ['hashtags', E.tags]]) if ($('#' + id).value !== v) $('#' + id).value = v;
   if (l?.clase === 'texto') {
@@ -367,7 +367,7 @@ $('#repartir').onclick = async () => {
   const puso = [], falto = [], conBajada = o.usaBajada && !esVideo();
   if (r.titulo) { E.p.titulo = r.titulo; puso.push('el título'); } else falto.push('el título');
   if (conBajada) { if (r.bajada !== undefined) { E.p.bajada = r.bajada; if (r.bajada) puso.push('la bajada'); } else falto.push('la bajada'); }
-  if (r.categoria) { E.p.categoria = r.categoria; puso.push('la categoría'); } else if (o.categorias.length && !r.categoriaRara) falto.push('la categoría');
+  if (r.categoria) { E.p.categoria = r.categoria; E.categoriaSola = false; puso.push('la categoría'); } else if (o.categorias.length && !r.categoriaRara) falto.push('la categoría');
   // Las láminas de texto se cambian por las que trajo la IA; las fotos que ya estaban quedan al final.
   if (laminas && !esVideo()) {
     const fotos = E.p.laminas.filter((l) => l.clase === 'foto' && l.archivo);
@@ -437,7 +437,7 @@ $('#editor').onsubmit = async (ev) => {
   if (!E.redes.length) return falta('Elegí al menos una red: Facebook o Instagram.', $('[name=red]'));
   if (n > TOPE_COPY) return falta(`El texto que acompaña se pasa por ${n - TOPE_COPY} letras. El máximo es ${TOPE_COPY}.`, $('#copy'));
   const lista = pieza();
-  await hoja.confirmar({ pieza: lista, redes: [...E.redes], imagen: mesa.imagen(), guardar, avisos: [E.avisoIA && `La IA avisó: ${E.avisoIA}`, ...revisarDatos({ ...lista, titulo: conPlaca() ? lista.titulo : '', bajada: conPlaca() ? lista.bajada : '' })].filter(Boolean) });
+  await hoja.confirmar({ pieza: lista, redes: [...E.redes], imagen: mesa.imagen(), guardar, avisos: [E.categoriaSola && !$('#campo-categoria').hidden && conPlaca() && `No elegiste la categoría: sale “${lista.categoria}”. Si no es esa, volvé y cambiala.`, E.avisoIA && `La IA avisó: ${E.avisoIA}`, ...revisarDatos({ ...lista, titulo: conPlaca() ? lista.titulo : '', bajada: conPlaca() ? lista.bajada : '' })].filter(Boolean) });
 };
 
 // ---------- Vistas ----------

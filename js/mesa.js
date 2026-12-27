@@ -1,5 +1,5 @@
 // La mesa de trabajo: vista previa real del servidor, mover la foto o el texto, y el video.
-import { $, $$, api, armarFinal, direccion, memoria } from './base.js?v=1d7fa5a6';
+import { $, $$, api, armarFinal, direccion, memoria } from './base.js?v=622e6207';
 
 const tope = (v, a, b) => Math.min(b, Math.max(a, v));
 
